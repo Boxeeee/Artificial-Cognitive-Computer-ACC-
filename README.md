@@ -89,4 +89,8 @@ You can also run the industrial motor conflict-resolution example (`motor_exampl
 To run the full 4-regime stress and benchmark suite (Sparse, Noisy, Bursty, and Adversarial/Late-arriving workloads) and generate `benchmark_results.json`:
 `python benchmark_suite.py`
 
+Run automated unit tests (`test_acc.py`):
+`python -m unittest test_acc.py`
+
+
 
