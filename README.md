@@ -1,12 +1,12 @@
 # Artificial Cognitive Computer (ACC)
 **A Proposed Event-Driven, Context-Aware Cognitive Computing Architecture**
 
-[![DOI](https://zenodo.org)](https://doi.org)
+[![DOI](https://zenodo.org)](https://doi.org/10.5281/zenodo.25754206)
 
 - **Author:** BOX
 - **Contact:** Boxeee@proton.me
 - **License:** Creative Commons Attribution 4.0 International (CC-BY-4.0)
-- **Official Archival Record (Zenodo):** https://doi.org
+- **Official Archival Record (Zenodo):** https://doi.org/10.5281/zenodo.25754206
 
 ---
 
@@ -24,4 +24,4 @@ The document presents the conceptual architecture, its functional principles, a 
 ---
 
 ## Documentation
-The full technical whitepaper and architectural diagrams are available in this repository (`ACC_Whitepaper_V1_1_EN_with_Diagrams.pdf`) and permanently archived on [Zenodo](https://doi.org).
+The full technical whitepaper and architectural diagrams are available in this repository (`ACC_Whitepaper_V1_1_EN_with_Diagrams.pdf`) and permanently archived on [Zenodo](https://doi.org/10.5281/zenodo.25754206).
