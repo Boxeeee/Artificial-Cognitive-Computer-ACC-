@@ -1,0 +1,67 @@
+# Artificial Cognitive Computer (ACC) — Formal Mathematical Model & Operational Semantics
+**Addressing Peer-Review Critiques on Formalism, Distributed Quiescence, Cycle Prevention & Five-Term Energy Accounting**  
+**Author:** BOX | **Contact:** Boxeee@proton.me | **License:** CC BY 4.0
+
+---
+
+## 1. Formal Mathematical Definition of DCR
+A Dynamic Cognitive Representation state at recording time $t_r$ is defined as a 6-tuple:
+$$\mathcal{D}(t_r) = \langle \mathcal{E}, \mathcal{P}, \mathcal{R}, \mathcal{S}, \mathcal{V}, \mathcal{C} \rangle$$
+
+where:
+* $\mathcal{E}$ is the set of identifiable entities $e_i$.
+* $\mathcal{P}: \mathcal{E} \times \mathbb{T}_{valid} \times \mathbb{T}_{record} \rightarrow \mathbb{V} \times [0,1] \times \Sigma$ maps an entity at dual-time $(t_v, t_r)$ to a value $v$, confidence score $c \in [0,1]$, and provenance source $\sigma \in \Sigma$.
+* $\mathcal{R} \subseteq \mathcal{E} \times \mathcal{E} \times \Lambda \times [0,1]$ represents directed, typed relations ($\lambda \in \Lambda$) with semantic coupling weight $w_{ij} \in [0,1]$.
+
+### Epistemic Conflict & Dual-Time Resolution Rule
+Given an incoming observation $o_{new} = (e_i, v_{new}, t_v, t_r, c_{new}, \sigma_{new})$ and the chronologically preceding valid state $v_{prev}$ at $t'_{v} \le t_v$:
+$$\text{Conflict}(o_{new}) = \mathbb{I}\Big( |v_{new} - v_{prev}| > \Delta_{max}(e_i) \;\land\; c_{new} < \theta_{trust} \Big)$$
+* All observations are appended to an immutable append-only log ordered by valid occurrence time $t_v$ (preventing silent overwrites).
+* If $\text{Conflict}(o_{new}) = 1$, the observation is quarantined as an unverified hypothesis and **blocked from updating active state $S(e_i)$**.
+
+---
+
+## 2. QRA Operational Semantics, Cycle Prevention & Distributed Quiescence
+To address distributed systems critiques, QRA guarantees termination without central polling via three formal invariants:
+
+### A. Activation & Adaptive Threshold Equation
+For an event $k$ arriving at node $i$ with signal strength $\Phi_k \in [0,1]$:
+$$\text{Wake}(i, k) \iff \Phi_k \ge \Theta_i(t), \quad \text{where } \Theta_i(t) = \Theta_{base} + \alpha \cdot \rho_{local}(t) \cdot \mathbb{I}(U_k < U_{crit})$$
+* $\rho_{local}(t)$ is the local active-node congestion ratio.
+* $\alpha$ is the damping gain, automatically bypassed when event urgency $U_k \ge U_{crit}$ (preserving rare life/safety-critical alerts).
+
+### B. Cycle Prevention & Bounded Attenuation
+In cyclic graphs, propagation along edge $(i \to j)$ decays multiplicatively:
+$$\Phi^{(d+1)}_j = \Phi^{(d)}_i \cdot \gamma \cdot w_{ij}, \quad \gamma \in (0, 1)$$
+Combined with per-event epoch tokens $\tau_k$ (Visited Set / Bloom Filter at hardware level), any cycle $(i \to \dots \to i)$ is strictly suppressed because $\Phi^{(d+L)}_i < \Phi^{(d)}_i$ and duplicate epoch tokens $\tau_k$ are dropped in $O(1)$ time.
+
+### C. Distributed Quiescence Detection (Credit-Recovery Protocol)
+An empty local event queue does **not** imply global quiescence in distributed execution. ACC uses a **Dijkstra-Scholten / Credit-Based Termination** invariant:
+* An initiating root event injects total credit $C_{total} = 1.0$.
+* Whenever an active node $i$ spawns $m$ neighbor activations, it splits its remaining credit $C_i$ equally among the $m$ messages ($C_{child} = C_i / m$).
+* When a node finishes local CP evaluation and generates no further messages, it returns its held credit $C_i$ to the root accumulator.
+* **Global Quiescence Invariant:** The distributed cognitive region is provably quiescent if and only if:
+  $$\sum_{j \in \text{Returned}} C_j = C_{total} \quad \land \quad \forall i \in \mathcal{E}, \; \text{Queue}_i = \emptyset$$
+
+---
+
+## 3. Architectural Novelty: Why ACC Differs from Prior Systems
+
+| Capability / Dimension | Standard Event-Driven / Dataflow | Neuromorphic (SNN) | Temporal Knowledge Graphs | **ACC (DCR + CP + QRA)** |
+| :--- | :--- | :--- | :--- | :--- |
+| **Activation Trigger** | Raw message arrival | Membrane potential spike | External query / batch ETL | **Semantic relevance + confidence + congestion threshold** |
+| **Knowledge State** | Stateless / transient buffers | Implicit synaptic weights | Static schema, heavy query cost | **Explicit provenance, dual-time & conflict quarantine** |
+| **Decision Safety** | Direct execution on trigger | Spike-driven motor output | Passive storage only | **Mandatory separation of Inference, Evaluation & Policy Gate** |
+
+---
+
+## 4. Complete Five-Term Physical Energy Accounting (PE)
+Per peer-review requirements, total energy over window $T$ across $N$ nodes is modeled as:
+$$E_{\text{total}} = E_{\text{compute}} + E_{\text{memory}} + E_{\text{communication}} + E_{\text{idle}} + E_{\text{control}}$$
+
+Where:
+* $E_{\text{compute}} = N_{ops} \cdot e_{alu}$ (Active cognitive evaluation operations).
+* $E_{\text{memory}} = N_{read} \cdot e_{rd} + N_{write} \cdot e_{wr}$ (In-memory ReRAM vs. off-chip DRAM).
+* $E_{\text{communication}} = N_{hops} \cdot (e_{link} + e_{router})$ (On-chip event routing energy across propagation depth $d$).
+* $E_{\text{idle}} = N \cdot P_{retention} \cdot T$ (Continuous static state-retention power across all quiescent nodes).
+* $E_{\text{control}} = N_{events} \cdot e_{gate} + N_{active} \cdot e_{credit}$ (Hardware threshold comparator + credit-based quiescence tracking overhead).
