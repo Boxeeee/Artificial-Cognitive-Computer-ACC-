@@ -86,3 +86,7 @@ You can run the 10,000-node network simulation (`acc_poc_simulation.py`) using P
 You can also run the industrial motor conflict-resolution example (`motor_example.py`):
 `python motor_example.py`
 
+To run the full 4-regime stress and benchmark suite (Sparse, Noisy, Bursty, and Adversarial/Late-arriving workloads) and generate `benchmark_results.json`:
+`python benchmark_suite.py`
+
+
