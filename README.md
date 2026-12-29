@@ -78,3 +78,7 @@ Official Publication & Repository
 The official publication is archived on Zenodo and assigned a permanent Digital Object Identifier (DOI) for academic citation and long-term reference.
 
 GitHub hosts the project's repository, documentation, and development materials.
+
+### Software Proof of Concept (PoC V0.1)
+You can run the 10,000-node network simulation (`acc_poc_simulation.py`) using Python:
+`python acc_poc_simulation.py`
