@@ -82,3 +82,7 @@ GitHub hosts the project's repository, documentation, and development materials.
 ### Software Proof of Concept (PoC V0.1)
 You can run the 10,000-node network simulation (`acc_poc_simulation.py`) using Python:
 `python acc_poc_simulation.py`
+
+You can also run the industrial motor conflict-resolution example (`motor_example.py`):
+`python motor_example.py`
+
