@@ -4,6 +4,7 @@ set -euo pipefail
 ROOT="$(cd "$(dirname "${BASH_SOURCE[0]}")/../.." && pwd)"
 CONFIG="$ROOT/hardware/openroad/config.mk"
 BUILD_DIR="$ROOT/hardware/openroad/build"
+REPORT_DIR="$ROOT/hardware/reports"
 FLOW_DIR="${OPENROAD_FLOW_DIR:-}"
 IMAGE="${OPENROAD_FLOW_IMAGE:-openroad/flow-scripts:latest}"
 
@@ -16,7 +17,7 @@ if [[ -z "$FLOW_DIR" ]]; then
     done
 fi
 
-mkdir -p "$BUILD_DIR"
+mkdir -p "$BUILD_DIR" "$REPORT_DIR"
 if [[ -n "$FLOW_DIR" ]]; then
     if [[ ! -f "$FLOW_DIR/flow/Makefile" ]]; then
         echo "OPENROAD_FLOW_DIR must point to an OpenROAD-flow-scripts checkout" >&2
@@ -38,7 +39,7 @@ else
     exit 2
 fi
 
-python3 - "$ROOT" <<'PY'
+python3 - "$ROOT" <<'PY' | tee "$REPORT_DIR/openroad_ppa_summary.txt"
 import glob
 import json
 import os
@@ -69,11 +70,17 @@ leakage = metric("power__leakage", "power__leakage__corner")
 period = 10.0
 max_frequency = 1000.0 / (period - float(wns)) if wns is not None and period - float(wns) > 0 else None
 print("OpenROAD physical-design summary (sky130hd)")
-print(f"  Cell area: {area if area is not None else 'unavailable'} um^2")
-print(f"  WNS: {wns if wns is not None else 'unavailable'} ns")
-print(f"  Estimated Fmax: {max_frequency if max_frequency is not None else 'unavailable'} MHz")
-print(f"  Total power: {float(total_power) * 1e6 if total_power is not None else 'unavailable'} uW")
-print(f"  Leakage power: {float(leakage) * 1e6 if leakage is not None else 'unavailable'} uW")
+print(f"Area: {area if area is not None else 'unavailable'} um^2")
+print(f"Max Frequency: {max_frequency if max_frequency is not None else 'unavailable'} MHz")
+print(
+    "Estimated Power: "
+    f"{float(total_power) * 1e3 if total_power is not None else 'unavailable'} mW"
+)
+print(f"WNS: {wns if wns is not None else 'unavailable'} ns")
+print(
+    "Leakage Power: "
+    f"{float(leakage) * 1e3 if leakage is not None else 'unavailable'} mW"
+)
 if not files:
     print("  No OpenROAD JSON metrics found; inspect the flow reports above.")
 PY

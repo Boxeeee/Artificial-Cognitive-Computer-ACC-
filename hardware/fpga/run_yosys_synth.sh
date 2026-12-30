@@ -7,12 +7,14 @@ set -euo pipefail
 
 script_dir="$(cd -- "$(dirname -- "${BASH_SOURCE[0]}")" && pwd)"
 repo_root="$(cd -- "$script_dir/../.." && pwd)"
+reports_dir="$repo_root/hardware/reports"
 top="${TOP_MODULE:-acc_fpga_top}"
 node_count="${NODE_COUNT:-4}"
 lut_delay_ns="${LUT_DELAY_NS:-0.20}"
 report="$(mktemp)"
 log="$(mktemp)"
 trap 'rm -f "$report" "$log"' EXIT
+mkdir -p "$reports_dir"
 
 if ! command -v yosys >/dev/null 2>&1; then
     echo "error: Yosys is required (install Yosys with the Xilinx-7 synthesis pass)" >&2
@@ -24,7 +26,7 @@ if ! yosys -p "read_verilog -sv $repo_root/hardware/qra_node_unit.sv $script_dir
     exit 1
 fi
 
-python3 - "$report" "$log" "$top" "$node_count" "$lut_delay_ns" <<'PY'
+python3 - "$report" "$log" "$top" "$node_count" "$lut_delay_ns" <<'PY' | tee "$reports_dir/yosys_utilization.rpt"
 import json
 import re
 import sys

@@ -24,8 +24,8 @@ Attribution: **BOX**, ORCID **https://orcid.org/0009-0004-8118-3626**.
 
 ## Core Documentation
 
-* **[ACC_Whitepaper_V3_1_Final.pdf](./ACC_Whitepaper_V3_1_Final.pdf)** — **Primary Reference (Version 3.1):** Complete architectural specification, formal math, related work, paired statistical benchmarks, asynchronous quiescence results, analytical energy model, and RTL verification.
-* **[ACC_Formal_Model_and_Math.md](./ACC_Formal_Model_and_Math.md)** — Markdown source for DCR 6-tuple semantics, adaptive thresholding, cycle prevention, and five-term energy equations.
+* **[ACC_Whitepaper_V3_2_1_Final.pdf](./docs/ACC_Whitepaper_V3_2_1_Final.pdf)** — Primary architectural specification, formal math, related work, benchmarks, analytical energy model, and RTL verification.
+* **[ACC_Formal_Model_and_Math.md](./docs/ACC_Formal_Model_and_Math.md)** — Markdown source for DCR 6-tuple semantics, adaptive thresholding, cycle prevention, and five-term energy equations.
 
 ---
 
@@ -42,7 +42,7 @@ ACC organizes computation around four core dimensions supported by a cross-cutti
 
 ## Reproducible Benchmark Highlights (Version 3.0)
 
-### 1. Logical Operation Savings (`benchmark_suite.py`, 10,000 nodes vs. Std EDQ)
+### 1. Logical Operation Savings (`benchmarks/benchmark_suite.py`, 10,000 nodes vs. Std EDQ)
 
 | Workload Pattern | Injected Events | ACC Logical Ops | Std EDQ Ops | Operation Reduction |
 | :--- | ---: | ---: | ---: | ---: |
@@ -51,37 +51,29 @@ ACC organizes computation around four core dimensions supported by a cross-cutti
 | **3. Bursty** | 300 | 5,952 | 11,400 | **47.79%** |
 | **4. Adversarial** | 50 | 150 | 1,900 | **92.11%** |
 
-### 2. Paired Multi-Sensor Fault Detection (`evidence_study.py`)
+### 2. Paired Multi-Sensor Fault Detection (`experiments/evidence_study.py`)
 * **Single Snapshot:** ACC Cluster achieves **F1 = 0.798** (Precision = 0.668, Recall = 1.000), outperforming Two-Path (0.759) and Local Threshold (0.619).
 * **5-Snapshot (2-of-3 Persistence Filter):** ACC Cluster achieves **F1 = 0.957** (Precision = 0.921, Recall = 1.000), with paired 95% confidence interval gains of **+0.012 to +0.027** over Two-Path.
 
-### 3. Asynchronous Distributed Quiescence (`distributed_quiescence_sim.py`)
+### 3. Asynchronous Distributed Quiescence (`experiments/distributed_quiescence_sim.py`)
 * **1,000 Cyclic Nodes / 2,003 Messages:** Verified exact credit conservation (`1.0`), empty queues across all actors, **0 deadlocks/livelocks**, and **0.0188 ms** mean message latency.
 
 ### 4. Dense Topology & Hardware RTL Verification
-* **Small-World Containment (`dense_topology_study.py`, 5,000 nodes, $k=25$):** Adaptive damping limits moderate events to **1 node (0.02%)** while critical alerts wake **28 nodes (0.56%)**.
-* **Hierarchical Routing (5,000-node mesh, 512-packet burst):** The deterministic routing model compares adaptive flat XY/YX routes with an 8×8 cluster mesh and four independently arbitrated lanes. Flat routing measured **15.40 mean / 114 worst-case hops**, **4.10%** link collisions, and peak lane load 3. Hierarchical routing measured **7.21 mean / 23 worst-case hops**, **0.16%** collisions, and peak lane load 2; its conservative configured bound is **44 hops**. Collision improvements assume four lanes and load-aware route selection, so they are not a like-for-like single-wire comparison. Run `python dense_topology_study.py --nodes 5000 --events 128 --fanout 4`; the study requires at least 1,000 nodes.
+* **Small-World Containment (`experiments/dense_topology_study.py`, 5,000 nodes, $k=25$):** Adaptive damping limits moderate events to **1 node (0.02%)** while critical alerts wake **28 nodes (0.56%)**.
+* **Hierarchical Routing (5,000-node mesh, 512-packet burst):** The deterministic routing model compares adaptive flat XY/YX routes with an 8×8 cluster mesh and four independently arbitrated lanes. Flat routing measured **15.40 mean / 114 worst-case hops**, **4.10%** link collisions, and peak lane load 3. Hierarchical routing measured **7.21 mean / 23 worst-case hops**, **0.16%** collisions, and peak lane load 2; its conservative configured bound is **44 hops**. Collision improvements assume four lanes and load-aware route selection, so they are not a like-for-like single-wire comparison. Run `python -m experiments.dense_topology_study --nodes 5000 --events 128 --fanout 4`; the study requires at least 1,000 nodes.
 * **GALS SystemVerilog RTL & Yosys Gate-Level Synthesis (`hardware/qra_node_unit.sv`):** The time-multiplexed PE carries a 10-bit virtual-node context, scopes its active epoch Bloom filter to that context, uses four-phase `req/ack` handshaking, and disables its clock while quiescent. Current Yosys generic synthesis reports **7,836 cells**, including **112 flip-flops** and **0 memory blocks**, for one physical PE. Dividing by $M=1{,}024$ gives **7.65 generic cells per virtual node** (including 0.11 PE flip-flops per node); this simple area amortization assumes node-local persistent state resides in external/tile memory, not duplicated in the PE.
 * **Hardware Verification & Physical Flow:** Icarus verifies node-context switching and GALS behavior; Yosys reports generic synthesis cells and flip-flops. `hardware/openroad/run_openroad.sh` runs the OpenROAD-flow-scripts `sky130hd` flow at a 10 ns target period and prints post-route area, WNS, estimated maximum frequency, and power when metrics are available. These are flow estimates, not fabricated-silicon measurements.
 
-### 5. Illustrative Competitor Comparison (`competitor_benchmark.py`)
+### 5. Illustrative Competitor Comparison (`benchmarks/competitor_benchmark.py`)
 
-Technology-normalized scenario estimates at 28 nm are printed alongside 130 nm estimates by the script:
+The reproducible model compares a periodic ARM Cortex-M4 MCU and event-triggered accelerator with Loihi-class and TrueNorth-class spiking neural network (SNN) models and the ACC event tile. It explicitly reports modeled energy per cognitive/synaptic event (pJ/event) and event latency for a sparse 1,000-event/s telemetry workload. The CPU/MCU latency includes the modeled 1 ms polling interval; event-driven latency includes wake-up and per-event service time.
 
-| Architecture | Energy / event-op (pJ) | Idle power (µW) | Wake-up (µs) | Area efficiency (events/s/mm²) |
-| :--- | ---: | ---: | ---: | ---: |
-| ARM Cortex-M4 (periodic baseline) | 6.53 | 87.1 | 25 | 1.03×10⁷ |
-| TinyML edge accelerator | 8 | 350 | 8 | 1.00×10⁷ |
-| Intel Loihi-class neuromorphic | 116 | 4,500 | 10 | 4.17×10⁶ |
-| IBM TrueNorth-class neuromorphic | 26 | 70 | 1 | 9.30×10⁸ |
-| ACC QRA event tile (modeled) | 5 | 15 | 2 | 2.00×10⁷ |
+Run `python -m benchmarks.competitor_benchmark` to print the technology-normalized comparison. These architecture-level inputs and outputs are illustrative assumptions, not measured competitor silicon results; queueing, memory, sensor I/O, and shared-system costs are excluded.
 
-**These are illustrative model outputs, not direct competitor measurements.** Architecture inputs are explicit assumptions in the script; first-order normalization geometrically scales area and uses a voltage proxy for energy and idle power, while holding throughput and wake latency fixed. Workloads, memory, process libraries, and measurement methodology are not matched. Do not use the table as evidence of measured silicon performance.
-
-### 6. Multimodal Cognitive Fusion (`cognitive_fusion_benchmark.py`)
+### 6. Multimodal Cognitive Fusion (`benchmarks/cognitive_fusion_benchmark.py`)
 * On **2,000 deterministic synthetic samples** with noisy 12-bin acoustic and vibration streams (Gaussian σ=0.9), an event threshold followed by temporal nearest-template fusion reached **83.9% acoustic-only**, **83.2% vibration-only**, and **92.4% fused** accuracy. This software pattern-recognition task requires no hardware redesign and is a synthetic benchmark, not a real sensor dataset.
 
-### 7. FD001 Telemetry Anomaly-Detection Benchmark (`nasa_cmapss_benchmark.py`)
+### 7. FD001 Telemetry Anomaly-Detection Benchmark (`benchmarks/nasa_cmapss_benchmark.py`)
 
 Results on the deterministic synthetic FD001-shaped dataset with **216 injected sensor noise bursts**:
 
@@ -96,51 +88,64 @@ Negative operation savings indicate that the architecture uses more operations t
 
 ---
 
-## Quick Start & Running Simulations
+## Quick Start & Reproducibility
 
-    # 1. Run unit and invariant tests
-    python test_acc.py
+Install the pinned Python dependencies, then run the test suite:
 
-    # 2. Run 10,000-node workload benchmark suite
-    python benchmark_suite.py
+```sh
+pip install -r requirements.txt
+pytest tests/
+```
 
-    # 3. Run paired fault-detection & stress tests
-    python evidence_study.py
+Run the NASA C-MAPSS benchmark. Without options it uses deterministic synthetic
+FD001-shaped data; use `--data-dir` for locally downloaded data or `--download`
+to fetch/cache the official data:
 
-    # 4. Run asynchronous distributed quiescence simulation
-    python distributed_quiescence_sim.py
+```sh
+python -m benchmarks.nasa_cmapss_benchmark
+python -m benchmarks.nasa_cmapss_benchmark --data-dir /path/to/CMAPSSData
+python -m benchmarks.nasa_cmapss_benchmark --download
+```
 
-    # 5. Run dense small-world activation storm study
-    python dense_topology_study.py
+Other reproducible entry points:
 
-    # 6. Compare illustrative architecture-level energy/power/latency models
-    python competitor_benchmark.py
+```sh
+python -m benchmarks.benchmark_suite
+python -m experiments.evidence_study
+python -m experiments.distributed_quiescence_sim
+python -m experiments.dense_topology_study
+python -m benchmarks.competitor_benchmark
+python -m benchmarks.cognitive_fusion_benchmark
+python -m src.pe_energy_estimator
+```
 
-    # 7. Run multimodal acoustic + vibration pattern recognition
-    python cognitive_fusion_benchmark.py
+## Hardware PPA Summary (FPGA & ASIC)
 
-    # 8. Compute five-term physical energy bounds
-    python pe_energy_estimator.py
+Synthesis and physical-design scripts export summaries under [`hardware/reports/`](./hardware/reports/).
 
-    # 9. Run deterministic synthetic data; use --data-dir or --download for real NASA FD001
-    python nasa_cmapss_benchmark.py
-    python nasa_cmapss_benchmark.py --data-dir /path/to/CMAPSSData
-    python nasa_cmapss_benchmark.py --download
+| Flow / target | Area | Max Frequency | Estimated Power | Report |
+|---|---:|---:|---:|---|
+| FPGA / Xilinx-7 | LUT/FF utilization | Timing proxy only | Not estimated | [`yosys_utilization.rpt`](./hardware/reports/yosys_utilization.rpt) |
+| ASIC / sky130hd | um² | MHz | mW | [`openroad_ppa_summary.txt`](./hardware/reports/openroad_ppa_summary.txt) |
 
-    # 10. Run RTL simulations (requires Icarus Verilog)
-    iverilog -g2012 -s tb_qra_node_unit -o /tmp/qra_node_unit_tb hardware/qra_node_unit.sv hardware/tb_qra_node_unit.sv && vvp /tmp/qra_node_unit_tb
-    iverilog -g2012 -s tb_qra_threshold_gate -o /tmp/qra_threshold_gate_tb hardware/qra_threshold_gate.v hardware/tb_qra_threshold_gate.v && vvp /tmp/qra_threshold_gate_tb
-    iverilog -g2012 -s tb_acc_fpga_top -o /tmp/acc_fpga_top_tb hardware/qra_node_unit.sv hardware/fpga/acc_fpga_top.sv hardware/fpga/tb_acc_fpga_top.sv && vvp /tmp/acc_fpga_top_tb
+The FPGA report includes mapped LUT/flip-flop counts and a combinational-depth
+proxy, not placement/routing static timing analysis. OpenROAD results are tool
+estimates, not fabricated-silicon measurements. See
+[`hardware/reports/README.md`](./hardware/reports/README.md) for units and
+interpretation guidance.
 
-    # 11. Synthesize the GALS QRA node unit (requires Yosys)
-    yosys -p "read_verilog -sv hardware/qra_node_unit.sv; synth -top qra_node_unit; stat"
+RTL simulation requires Icarus Verilog; synthesis requires Yosys, and the ASIC
+flow additionally requires OpenROAD-flow-scripts (or Docker):
 
-    # 12. Map the parameterized FPGA array to Xilinx-7 LUTs/FFs (requires Yosys synth_xilinx)
-    hardware/fpga/run_yosys_synth.sh
-    NODE_COUNT=8 hardware/fpga/run_yosys_synth.sh
-
-    # 13. Run the optional SkyWater 130nm physical-design flow
-    hardware/openroad/run_openroad.sh
+```sh
+iverilog -g2012 -s tb_qra_node_unit -o /tmp/qra_node_unit_tb hardware/qra_node_unit.sv hardware/tb_qra_node_unit.sv && vvp /tmp/qra_node_unit_tb
+iverilog -g2012 -s tb_qra_threshold_gate -o /tmp/qra_threshold_gate_tb hardware/qra_threshold_gate.v hardware/tb_qra_threshold_gate.v && vvp /tmp/qra_threshold_gate_tb
+iverilog -g2012 -s tb_acc_fpga_top -o /tmp/acc_fpga_top_tb hardware/qra_node_unit.sv hardware/fpga/acc_fpga_top.sv hardware/fpga/tb_acc_fpga_top.sv && vvp /tmp/acc_fpga_top_tb
+yosys -p "read_verilog -sv hardware/qra_node_unit.sv; synth -top qra_node_unit; stat"
+hardware/fpga/run_yosys_synth.sh
+NODE_COUNT=8 hardware/fpga/run_yosys_synth.sh
+hardware/openroad/run_openroad.sh
+```
 
 `hardware/fpga/acc_fpga.xdc` sets a 10 ns (100 MHz) clock and generic I/O timing budgets for Artix-7/Zynq-7000. Board-specific package pins and I/O standards must be supplied by the target board project. The synthesis script reports mapped LUT and flip-flop counts and Yosys combinational logic depth; its critical-path nanosecond value is only a configurable LUT-delay proxy (`LUT_DELAY_NS`, default 0.20 ns/level), not placement/routing static timing analysis.
 

@@ -6,7 +6,7 @@
 
 Every method is tuned on seeds 1000-1009 and scored on unseen seeds 3000-3099.
 Synthetic data only. Cluster growing is a known technique, not a new invention.
-Run: python evidence_study.py
+Run: python -m experiments.evidence_study
 """
 import random
 import statistics as st
