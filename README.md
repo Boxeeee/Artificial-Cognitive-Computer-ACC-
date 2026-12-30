@@ -4,7 +4,7 @@ A Proposed Event-Driven, Context-Aware Cognitive Computing Architecture
 
 Original Author: BOX
 Contact: Boxeee@proton.me
-Version: 1.1
+Version: 1.5
 Publication DOI: https://doi.org/10.5281/zenodo.25765793
 
 ---
