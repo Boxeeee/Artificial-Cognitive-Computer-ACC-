@@ -45,7 +45,7 @@ ACC organizes computation around four core dimensions supported by a cross-cutti
 
 ### 4. Dense Topology & Hardware RTL Verification
 * **Small-World Containment (`dense_topology_study.py`, 5,000 nodes, $k=25$):** Adaptive damping limits moderate events to **1 node (0.02%)** while critical alerts wake **28 nodes (0.56%)**.
-* **SystemVerilog RTL (`hardware/`):** Synthesizable threshold gate, 64-bit Epoch Bloom Filter, and Q16.16 credit splitting verified via Icarus Verilog (`iverilog`).
+* **RTL (`hardware/`):** The standalone Verilog threshold-gate baseline and the newer SystemVerilog QRA node unit (adaptive thresholding, 64-bit Epoch Bloom Filter, and Q16.16 credit splitting) are verified via Icarus Verilog (`iverilog`).
 
 ---
 
@@ -68,6 +68,10 @@ ACC organizes computation around four core dimensions supported by a cross-cutti
 
     # 6. Compute five-term physical energy bounds
     python pe_energy_estimator.py
+
+    # 7. Run RTL simulations (requires Icarus Verilog)
+    iverilog -g2012 -s tb_qra_node_unit -o /tmp/qra_node_unit_tb hardware/qra_node_unit.sv hardware/tb_qra_node_unit.sv && vvp /tmp/qra_node_unit_tb
+    iverilog -g2012 -s tb_qra_threshold_gate -o /tmp/qra_threshold_gate_tb hardware/qra_threshold_gate.v hardware/tb_qra_threshold_gate.v && vvp /tmp/qra_threshold_gate_tb
 
 ---
 
