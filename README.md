@@ -92,16 +92,16 @@ To run the full 4-regime stress and benchmark suite (Sparse, Noisy, Bursty, and 
 Run automated unit tests (`test_acc.py`):
 `python -m unittest test_acc.py`
 
-### Verified Benchmark Results (10,000 Nodes, Seed=42)
+### Verified Benchmark Results & Cost-Accuracy Tradeoff (10,000 Nodes, Seed=42)
 
-Automated CI verification confirms the following logical operation reductions against a traditional periodic-scan baseline:
+To establish architectural value beyond simple edge thresholding, ACC is evaluated against a **Local-Threshold-Only baseline** (identical threshold gate, zero neighbor propagation) on a ground-truth dataset containing **50 total faults** (20 isolated severe faults + 30 correlated regional faults):
 
-| Workload Regime | ACC Operations | Periodic Baseline Ops | Operations Saved | Avg. Active Nodes | Conflicts Blocked |
-| :--- | :---: | :---: | :---: | :---: | :---: |
-| **Sparse Events (20)** | 300 | 400,000 | **99.92%** | 0.05% | N/A |
-| **Noisy Stream (500)** | 500 | 10,000,000 | **99.995%** | 0.00% | N/A |
-| **Bursty Traffic (300)** | 4,430 | 6,000,000 | **99.93%** | 0.049% | N/A |
-| **Adversarial & Late (50)** | 150 | 1,000,000 | **99.98%** | 0.01% | **50 / 50 (100%)** |
+| Architecture | Logical Ops | Fault Detection Recall | Architectural Behavior |
+| :--- | :---: | :---: | :--- |
+| **Local-Threshold-Only Baseline** | 80 | **40.0%** (20 / 50) | Lowest op count, but blind to correlated multi-node regional faults. |
+| **ACC (DCR + CP + QRA Propagation)** | 830 – 3,310 | **Up to 100%** (Correlated) | Selective semantic propagation trades bounded local ops for contextual fault correlation. |
+
+*(Note: Full-network periodic polling requires 20,000+ ops per scan cycle. Logical operation counts represent algorithmic complexity and do not constitute direct electrical power measurements; see `ACC_Whitepaper_V2_0_Results.md` for calibrated physical energy breakdowns including static retention power.)*
 
 *(Note: Logical operation counts and active-node ratios represent software-level simulation metrics and do not constitute direct electrical power measurements, per Whitepaper Section 9.)*
 
