@@ -30,6 +30,7 @@ module tb_acc_fpga_top;
     logic [1:0] credit_valid;
     logic [63:0] credit_out_q16_16;
     logic [1:0] is_quiescent;
+    integer divider_wait_cycles;
 
     always #5 clk = ~clk;
 
@@ -57,6 +58,28 @@ module tb_acc_fpga_top;
         req_in[1] = 1'b0;
         wait (!ack_out[1]);
         repeat (3) @(posedge clk);
+
+        split_valid[1] = 1'b1;
+        credit_in_q16_16[63:32] = 32'h00010000;
+        neighbor_count[15:8] = 8'd3;
+        neighbor_index[15:8] = 8'd2;
+        req_in[1] = 1'b1;
+        divider_wait_cycles = 0;
+        while (!req_out[1]) begin
+            @(posedge clk);
+            #1;
+            divider_wait_cycles = divider_wait_cycles + 1;
+        end
+        if (divider_wait_cycles < 32)
+            $fatal(1, "FPGA wrapper bypassed the 32-cycle credit divider latency");
+        if (!credit_valid[1] || credit_out_q16_16[63:32] !== 32'h00005555)
+            $fatal(1, "FPGA wrapper did not preserve pipelined credit split output");
+        ack_in[1] = 1'b1;
+        wait (!req_out[1]);
+        ack_in[1] = 1'b0;
+        wait (ack_out[1]);
+        req_in[1] = 1'b0;
+        wait (!ack_out[1]);
 
         $display("PASS: FPGA wrapper reset release, array scaling, I/O registers, and node isolation");
         $finish;

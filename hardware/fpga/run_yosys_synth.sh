@@ -21,7 +21,7 @@ if ! command -v yosys >/dev/null 2>&1; then
     exit 127
 fi
 
-if ! yosys -p "read_verilog -sv $repo_root/hardware/qra_node_unit.sv $script_dir/acc_fpga_top.sv; chparam -set NODE_COUNT $node_count $top; synth_xilinx -family xc7 -top $top -flatten; tee -o $report stat -json; ltp -noff" >"$log" 2>&1; then
+if ! yosys -p "read_verilog -sv $repo_root/hardware/qra_node_unit.sv $script_dir/acc_fpga_top.sv; chparam -set NODE_COUNT $node_count $top; synth_xilinx -family xc7 -top $top -flatten -run begin:map_luts; ltp -noff; synth_xilinx -family xc7 -top $top -flatten -run map_luts:check; tee -o $report stat -json" >"$log" 2>&1; then
     cat "$log" >&2
     exit 1
 fi
@@ -59,7 +59,7 @@ print(f"Top module: {top}")
 print(f"QRA node instances: {node_count}")
 print(f"Mapped Xilinx-7 LUTs: {lut_count}")
 print(f"Mapped flip-flops: {ff_count}")
-print(f"Longest combinational path: {logic_depth} mapped logic levels")
+print(f"Longest combinational path: {logic_depth} pre-LUT-map logic levels")
 print(
     f"Critical-path proxy: {estimated_delay:.2f} ns "
     f"({lut_delay} ns/level assumption; not placement/routing STA)"

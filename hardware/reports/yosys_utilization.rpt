@@ -1,0 +1,7 @@
+Top module: acc_fpga_top
+QRA node instances: 4
+Mapped Xilinx-7 LUTs: 1757
+Mapped flip-flops: 1578
+Longest combinational path: 27 pre-LUT-map logic levels
+Critical-path proxy: 5.40 ns (0.20 ns/level assumption; not placement/routing STA)
+Proxy vs 100 MHz / 10.00 ns target: within budget (+4.60 ns)

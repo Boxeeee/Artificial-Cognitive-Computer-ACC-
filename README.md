@@ -1,10 +1,10 @@
-# Artificial Cognitive Computer (ACC) — Version 3.1
+# Artificial Cognitive Computer (ACC) — Version 3.2.1
 
 **An Event-Driven, Context-Aware Cognitive Computing Architecture**  
 **Author:** BOX | **ORCID:** https://orcid.org/0009-0004-8118-3626 | **Contact:** Boxeee@proton.me
 **License:** Documentation is CC BY 4.0; `.py`, `.sv`, and `.v` source files are Apache-2.0.
 
-> **Status & Scope:** This repository hosts the unified Version 3.1 technical whitepaper, formal operational semantics, reproducible Python simulations (including paired statistical fault-detection studies and asynchronous actor-based distributed quiescence), and synthesizable SystemVerilog RTL modules verified with Icarus Verilog and Yosys. It does not claim a fabricated silicon chip or calibrated hardware energy measurements.
+> **Status & Scope:** This repository hosts the unified Version 3.2.1 technical whitepaper, formal operational semantics, reproducible Python simulations (including paired statistical fault-detection studies and asynchronous actor-based distributed quiescence), and synthesizable SystemVerilog RTL modules verified with Icarus Verilog and Yosys. It does not claim a fabricated silicon chip or calibrated hardware energy measurements.
 
 ---
 
@@ -123,14 +123,17 @@ python -m src.pe_energy_estimator
 
 Synthesis and physical-design scripts export summaries under [`hardware/reports/`](./hardware/reports/).
 
-| Flow / target | Area | Max Frequency | Estimated Power | Report |
+| Flow / target | Area / Utilization | Max Frequency | Estimated Power | Report |
 |---|---:|---:|---:|---|
-| FPGA / Xilinx-7 | LUT/FF utilization | Timing proxy only | Not estimated | [`yosys_utilization.rpt`](./hardware/reports/yosys_utilization.rpt) |
-| ASIC / sky130hd | um² | MHz | mW | [`openroad_ppa_summary.txt`](./hardware/reports/openroad_ppa_summary.txt) |
+| FPGA / Xilinx-7 | 1,757 LUTs / 1,578 FFs; 27 logic levels; 5.40 ns proxy | 185.19 MHz (proxy) | Not estimated | [`yosys_utilization.rpt`](./hardware/reports/yosys_utilization.rpt) |
+| ASIC / sky130hd | Pending OpenROAD run (sky130hd) | Pending OpenROAD run (sky130hd) | Pending OpenROAD run (sky130hd) | [`openroad_ppa_summary.txt`](./hardware/reports/openroad_ppa_summary.txt) |
 
-The FPGA report includes mapped LUT/flip-flop counts and a combinational-depth
-proxy, not placement/routing static timing analysis. OpenROAD results are tool
-estimates, not fabricated-silicon measurements. See
+The four-node FPGA synthesis now reports a 27-level pre-LUT-map logic-depth
+proxy (5.40 ns, or 185.19 MHz at the configured 0.20 ns/level assumption),
+within the 10 ns / 100 MHz budget. This is a synthesis proxy, not placement or
+routing static timing analysis, so device implementation/STA is still required
+to establish actual timing closure. OpenROAD results are tool estimates, not
+fabricated-silicon measurements. See
 [`hardware/reports/README.md`](./hardware/reports/README.md) for units and
 interpretation guidance.
 
@@ -149,7 +152,7 @@ hardware/openroad/run_openroad.sh
 
 `hardware/fpga/acc_fpga.xdc` sets a 10 ns (100 MHz) clock and generic I/O timing budgets for Artix-7/Zynq-7000. Board-specific package pins and I/O standards must be supplied by the target board project. The synthesis script reports mapped LUT and flip-flop counts and Yosys combinational logic depth; its critical-path nanosecond value is only a configurable LUT-delay proxy (`LUT_DELAY_NS`, default 0.20 ns/level), not placement/routing static timing analysis.
 
-With Yosys 0.33, the default four-node array maps to **24,439 LUTs / 1,202 flip-flops** and a **487-level (97.40 ns proxy)** longest path. This proxy is above the 10 ns target and indicates that the current RTL is not timing-closed; FPGA deployment requires device-specific implementation/STA and likely pipelining or optimization of the variable credit divider.
+With Yosys 0.33, the optimized default four-node array maps to **1,757 LUTs / 1,578 flip-flops** with a **27-level (5.40 ns proxy)** longest path, corresponding to a **185.19 MHz proxy**. The pre-LUT-map logic-depth proxy is within the 10 ns target; FPGA deployment still requires device-specific implementation/STA to establish actual timing closure.
 
 ---
 
@@ -157,4 +160,4 @@ With Yosys 0.33, the default four-node array maps to **24,439 LUTs / 1,202 flip-
 
 If you reference this work, please use the metadata in [`CITATION.cff`](./CITATION.cff) or cite:
 
-> BOX. (2026). *Artificial Cognitive Computer (ACC): An Event-Driven, Context-Aware Cognitive Computing Architecture (Version 3.1.0)*. Open-Source Research Proposal.
+> BOX. (2026). *Artificial Cognitive Computer (ACC): An Event-Driven, Context-Aware Cognitive Computing Architecture (Version 3.2.1)*. Open-Source Research Proposal.

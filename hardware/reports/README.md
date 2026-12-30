@@ -3,8 +3,8 @@
 The synthesis and physical-design scripts write summary artifacts here:
 
 - `yosys_utilization.rpt` — Xilinx-7 mapped LUT/flip-flop counts and a
-  combinational-depth timing proxy. The delay proxy is not placement/routing
-  static timing analysis.
+  pre-LUT-map combinational-depth timing proxy. The delay proxy is not
+  placement/routing static timing analysis.
 - `openroad_ppa_summary.txt` — OpenROAD-flow-scripts sky130hd area, estimated
   maximum frequency, and estimated power when the flow exports those metrics.
 
