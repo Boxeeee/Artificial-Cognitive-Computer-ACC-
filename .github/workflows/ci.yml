@@ -19,10 +19,12 @@ jobs:
         run: python nasa_cmapss_benchmark.py --no-download
       - name: Run Distributed Quiescence Simulation
         run: python distributed_quiescence_sim.py
-      - name: Install SystemVerilog simulator
-        run: sudo apt-get update && sudo apt-get install -y iverilog
+      - name: Install SystemVerilog simulator and synthesis tool
+        run: sudo apt-get update && sudo apt-get install -y iverilog yosys
       - name: Run QRA Node RTL Testbench
         run: iverilog -g2012 -s tb_qra_node_unit -o /tmp/qra_node_unit_tb hardware/qra_node_unit.sv hardware/tb_qra_node_unit.sv && vvp /tmp/qra_node_unit_tb
+      - name: Synthesize QRA Node RTL
+        run: yosys -p "read_verilog -sv hardware/qra_node_unit.sv; synth -top qra_node_unit; stat"
       - name: Run QRA Threshold Gate RTL Testbench
         run: iverilog -g2012 -s tb_qra_threshold_gate -o /tmp/qra_threshold_gate_tb hardware/qra_threshold_gate.v hardware/tb_qra_threshold_gate.v && vvp /tmp/qra_threshold_gate_tb
       - name: Run ACC Benchmark Suite
