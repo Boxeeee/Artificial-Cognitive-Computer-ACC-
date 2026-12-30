@@ -1,12 +1,17 @@
 cff-version: 1.2.0
-title: "Artificial Cognitive Computer (ACC)"
-message: "If you use this architecture, whitepaper, or software proof-of-concept, please cite it as below."
-type: software
+message: "If you use this architecture specification, formal model, or simulation code in your research, please cite it as below."
+title: "Artificial Cognitive Computer (ACC): An Event-Driven, Context-Aware Cognitive Computing Architecture"
+version: 2.0.0
+date-released: 2026-12-30
 authors:
-  - name: "BOX"
+  - alias: "BOX"
     email: "Boxeee@proton.me"
-repository-code: "https://github.com/Boxeeee/Artificial-Cognitive-Computer-ACC-"
-version: 1.5.0
-date-released: 2026-12-29
-license: CC-BY-4.0
-doi: 10.5281/zenodo.25765793
+license: "CC-BY-4.0"
+keywords:
+  - cognitive-computing
+  - event-driven-architecture
+  - dynamic-knowledge-representation
+  - sparse-activation
+  - quiescent-reactive-systems
+  - neuromorphic-computing
+abstract: "A unified technical specification, formal mathematical model, and reproducible software proof-of-concept for the Artificial Cognitive Computer (ACC), integrating Dynamic Cognitive Representation (DCR), decoupled Cognitive Processing (CP), and Quiescent Reactive Architecture (QRA)."
