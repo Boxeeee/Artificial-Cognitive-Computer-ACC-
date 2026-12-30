@@ -5,7 +5,7 @@ A Proposed Event-Driven, Context-Aware Cognitive Computing Architecture
 Original Author: BOX
 Contact: Boxeee@proton.me
 Version: 1.1
-Publication DOI: https://doi.org/10.5281/zenodo.25754206
+Publication DOI: https://doi.org/10.5281/zenodo.25765793
 
 ---
 
@@ -36,7 +36,7 @@ The technical whitepaper and architectural diagrams are available in this reposi
 
 The official archived publication is available through Zenodo:
 
-https://doi.org/10.5281/zenodo.25754206
+https://doi.org/10.5281/zenodo.25765793
 
 5. Open Use and Attribution
 
@@ -72,8 +72,8 @@ Artificial Cognitive Computer (ACC) — An open research and architectural propo
 Official Publication & Repository
 
 - GitHub Repository: https://github.com/Boxeeee/Artificial-Cognitive-Computer-ACC-
-- Zenodo Publication: https://zenodo.org/records/25754206
-- Permanent DOI: https://doi.org/10.5281/zenodo.25754206
+- Zenodo Publication: https://zenodo.org/records/25765793
+- Permanent DOI: https://doi.org/10.5281/zenodo.25765793
 
 The official publication is archived on Zenodo and assigned a permanent Digital Object Identifier (DOI) for academic citation and long-term reference.
 
