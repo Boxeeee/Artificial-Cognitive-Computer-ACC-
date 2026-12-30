@@ -1,10 +1,12 @@
 import asyncio
 import random
 import unittest
+from unittest.mock import patch
 from benchmark_suite import HardenedDCRNode, ACCBenchmarkEngine
 from distributed_quiescence_sim import simulate_quiescence
 from motor_example import DCRMotorEntity, LatchedMotorSafetyFSM
 from real_world_telemetry_benchmark import run_benchmark
+from nasa_cmapss_benchmark import run_benchmark as run_nasa_cmapss_benchmark
 
 class TestACCInvariants(unittest.TestCase):
 
@@ -153,6 +155,31 @@ class TestACCInvariants(unittest.TestCase):
         self.assertEqual(result["livelocks"], 0)
         self.assertGreater(result["messages_processed"], 1_000)
         self.assertGreater(result["mean_message_latency_ms"], 0.0)
+
+    def test_13_nasa_cmapss_benchmark_is_deterministic_and_preserves_credit(self):
+        with patch.dict("os.environ", {"NASA_CMAPSS_FD001": ""}):
+            results = run_nasa_cmapss_benchmark(use_download=False)
+            self.assertEqual(results, run_nasa_cmapss_benchmark(use_download=False))
+
+        self.assertEqual(results["metadata"]["dataset"], "FD001-shaped deterministic fallback")
+        acc = results["Proposed ACC (DCR + QRA + CP)"]
+        self.assertGreater(results["metadata"]["injected_glitches"], 0)
+        for baseline in ("Std EDQ", "LIF-SNN"):
+            self.assertGreater(acc["f1_pct"], results[baseline]["f1_pct"])
+            self.assertLess(
+                acc["glitch_false_positive_rate_pct"],
+                results[baseline]["glitch_false_positive_rate_pct"],
+            )
+        self.assertGreater(acc["operation_reduction_vs_std_edq"], 0.0)
+        self.assertGreater(acc["operation_reduction_vs_lif_snn"], 0.0)
+        self.assertEqual(acc["provenance_conflict_quarantine"], "Yes")
+
+        credit = asyncio.run(simulate_quiescence(node_count=32, seed=7))
+        self.assertEqual(credit["root_returned_credit"], 1.0)
+        self.assertTrue(credit["quiescence_detected"])
+        self.assertTrue(credit["queues_empty"])
+        self.assertEqual(credit["deadlocks"], 0)
+        self.assertEqual(credit["livelocks"], 0)
 
 if __name__ == "__main__":
     unittest.main(verbosity=2)
