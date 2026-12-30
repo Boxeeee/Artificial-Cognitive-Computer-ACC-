@@ -1,3 +1,7 @@
+# Copyright (c) 2026 BOX
+# ORCID: https://orcid.org/0009-0004-8118-3626
+# SPDX-License-Identifier: Apache-2.0
+
 """ACC evidence study: does spreading activation between neighbours help fault detection?
 
 Every method is tuned on seeds 1000-1009 and scored on unseen seeds 3000-3099.

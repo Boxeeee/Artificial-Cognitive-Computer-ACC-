@@ -1,3 +1,7 @@
+# Copyright (c) 2026 BOX
+# ORCID: https://orcid.org/0009-0004-8118-3626
+# SPDX-License-Identifier: Apache-2.0
+
 """
 Artificial Cognitive Computer (ACC) - Proof of Concept (V0.1)
 Simulates a 10,000-node DCR network governed by QRA selective activation

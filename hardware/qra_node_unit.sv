@@ -1,3 +1,7 @@
+// Copyright (c) 2026 BOX
+// ORCID: https://orcid.org/0009-0004-8118-3626
+// SPDX-License-Identifier: Apache-2.0
+
 module qra_node_unit #(
     parameter logic [15:0] THETA_BASE = 16'h0080,
     parameter logic [15:0] U_CRIT = 16'h00C0,
