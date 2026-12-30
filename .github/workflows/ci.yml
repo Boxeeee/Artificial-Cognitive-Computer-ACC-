@@ -11,20 +11,22 @@ jobs:
         uses: actions/setup-python@v5
         with:
           python-version: '3.10'
+      - name: Install Python dependencies
+        run: python -m pip install -r requirements.txt
       - name: Run ACC Unit Tests
-        run: python test_acc.py
+        run: python -m pytest tests/
       - name: Run Industrial Telemetry Benchmark
-        run: python real_world_telemetry_benchmark.py
+        run: python -m benchmarks.real_world_telemetry_benchmark
       - name: Run NASA C-MAPSS FD001 Benchmark
-        run: python nasa_cmapss_benchmark.py
+        run: python -m benchmarks.nasa_cmapss_benchmark
       - name: Run Distributed Quiescence Simulation
-        run: python distributed_quiescence_sim.py
+        run: python -m experiments.distributed_quiescence_sim
       - name: Run Technology-Normalized Competitor Model
-        run: python competitor_benchmark.py
+        run: python -m benchmarks.competitor_benchmark
       - name: Run Dense Topology and Hierarchical Routing Study
-        run: python dense_topology_study.py
+        run: python -m experiments.dense_topology_study
       - name: Run Multimodal Cognitive Fusion Benchmark
-        run: python cognitive_fusion_benchmark.py
+        run: python -m benchmarks.cognitive_fusion_benchmark
       - name: Install SystemVerilog simulator and synthesis tool
         run: sudo apt-get update && sudo apt-get install -y iverilog yosys
       - name: Run QRA Node RTL Testbench
@@ -38,11 +40,11 @@ jobs:
       - name: Run QRA Threshold Gate RTL Testbench
         run: iverilog -g2012 -s tb_qra_threshold_gate -o /tmp/qra_threshold_gate_tb hardware/qra_threshold_gate.v hardware/tb_qra_threshold_gate.v && vvp /tmp/qra_threshold_gate_tb
       - name: Run ACC Benchmark Suite
-        run: python benchmark_suite.py
+        run: python -m benchmarks.benchmark_suite
       - name: Run Motor Example
-        run: python motor_example.py
+        run: python -m src.motor_example
       - name: Run Fault Detection Study
-        run: python fault_detection_study.py
+        run: python -m experiments.fault_detection_study
       - name: Run Evidence Study
-        run: python evidence_study.py
+        run: python -m experiments.evidence_study
         

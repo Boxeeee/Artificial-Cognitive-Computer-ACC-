@@ -8,11 +8,11 @@ import tempfile
 import unittest
 from pathlib import Path
 from unittest.mock import patch
-from benchmark_suite import HardenedDCRNode, ACCBenchmarkEngine
-from distributed_quiescence_sim import simulate_quiescence
-from motor_example import DCRMotorEntity, LatchedMotorSafetyFSM
-from real_world_telemetry_benchmark import run_benchmark
-from nasa_cmapss_benchmark import run_benchmark as run_nasa_cmapss_benchmark
+from benchmarks.benchmark_suite import HardenedDCRNode, ACCBenchmarkEngine
+from experiments.distributed_quiescence_sim import simulate_quiescence
+from src.motor_example import DCRMotorEntity, LatchedMotorSafetyFSM
+from benchmarks.real_world_telemetry_benchmark import run_benchmark
+from benchmarks.nasa_cmapss_benchmark import run_benchmark as run_nasa_cmapss_benchmark
 
 class TestACCInvariants(unittest.TestCase):
 

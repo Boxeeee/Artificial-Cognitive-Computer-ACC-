@@ -1,0 +1,6 @@
+# Runtime Python files use only the standard library.
+# pytest is pinned for the repository's CI and documented test command.
+pytest==8.3.5
+iniconfig==2.3.1
+packaging==26.4
+pluggy==1.7.0
