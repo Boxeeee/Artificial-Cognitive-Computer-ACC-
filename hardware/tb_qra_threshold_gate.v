@@ -39,19 +39,19 @@ module tb_qra_threshold_gate;
         @(negedge clk);
         event_valid = 1; relevance = 8'd25; urgency = 8'd51; confidence = 8'd204;
         @(posedge clk); #1;
-        if (wake_core !== 1'b0) $display("FAIL: Noise woke core!");
+        if (wake_core !== 1'b0) $fatal(1, "Noise woke core!");
         else $display("PASS: Sub-threshold noise filtered (wake_core=0)");
 
         @(negedge clk);
         relevance = 8'd230; urgency = 8'd230; confidence = 8'd242;
         @(posedge clk); #1;
-        if (wake_core !== 1'b1) $display("FAIL: Critical alert missed!");
+        if (wake_core !== 1'b1) $fatal(1, "Critical alert missed!");
         else $display("PASS: Critical alert woke core (wake_core=1)");
 
         @(negedge clk);
         event_valid = 0;
         @(posedge clk); #1;
-        if (wake_core !== 1'b0) $display("FAIL: Did not return to quiescence!");
+        if (wake_core !== 1'b0) $fatal(1, "Did not return to quiescence!");
         else $display("PASS: Returned to quiescent state (wake_core=0)");
 
         $finish;

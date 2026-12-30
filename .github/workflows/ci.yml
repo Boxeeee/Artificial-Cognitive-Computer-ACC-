@@ -21,6 +21,8 @@ jobs:
         run: sudo apt-get update && sudo apt-get install -y iverilog
       - name: Run QRA Node RTL Testbench
         run: iverilog -g2012 -s tb_qra_node_unit -o /tmp/qra_node_unit_tb hardware/qra_node_unit.sv hardware/tb_qra_node_unit.sv && vvp /tmp/qra_node_unit_tb
+      - name: Run QRA Threshold Gate RTL Testbench
+        run: iverilog -g2012 -s tb_qra_threshold_gate -o /tmp/qra_threshold_gate_tb hardware/qra_threshold_gate.v hardware/tb_qra_threshold_gate.v && vvp /tmp/qra_threshold_gate_tb
       - name: Run ACC Benchmark Suite
         run: python benchmark_suite.py
       - name: Run Motor Example
