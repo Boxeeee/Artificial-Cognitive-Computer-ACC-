@@ -13,6 +13,14 @@ jobs:
           python-version: '3.10'
       - name: Run ACC Unit Tests
         run: python -m unittest test_acc.py
+      - name: Run Industrial Telemetry Benchmark
+        run: python real_world_telemetry_benchmark.py
+      - name: Run Distributed Quiescence Simulation
+        run: python distributed_quiescence_sim.py
+      - name: Install SystemVerilog simulator
+        run: sudo apt-get update && sudo apt-get install -y iverilog
+      - name: Run QRA Node RTL Testbench
+        run: iverilog -g2012 -s tb_qra_node_unit -o /tmp/qra_node_unit_tb hardware/qra_node_unit.sv hardware/tb_qra_node_unit.sv && vvp /tmp/qra_node_unit_tb
       - name: Run ACC Benchmark Suite
         run: python benchmark_suite.py
       - name: Run Motor Example
