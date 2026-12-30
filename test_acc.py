@@ -1,7 +1,10 @@
+import asyncio
 import random
 import unittest
 from benchmark_suite import HardenedDCRNode, ACCBenchmarkEngine
+from distributed_quiescence_sim import simulate_quiescence
 from motor_example import DCRMotorEntity, LatchedMotorSafetyFSM
+from real_world_telemetry_benchmark import run_benchmark
 
 class TestACCInvariants(unittest.TestCase):
 
@@ -119,6 +122,37 @@ class TestACCInvariants(unittest.TestCase):
         node.ingest_event(60.0, "sensor", 300.0, 0.95)
         node.ingest_event(35.0, "sensor", 150.0, 0.95)
         self.assertEqual(node.current_value, 60.0)
+
+    def test_11_telemetry_benchmark_reports_all_methods_and_metrics(self):
+        results = run_benchmark()
+        self.assertEqual(
+            set(results),
+            {"ACC (DCR + QRA + CP)", "Periodic Polling", "Std EDQ"},
+        )
+        for metrics in results.values():
+            self.assertGreater(metrics["total_logical_operations"], 0)
+            for name in (
+                "recall_pct",
+                "precision_pct",
+                "false_positive_alert_rate_pct",
+            ):
+                self.assertGreaterEqual(metrics[name], 0.0)
+                self.assertLessEqual(metrics[name], 100.0)
+        acc = results["ACC (DCR + QRA + CP)"]
+        self.assertIn("operation_reduction_vs_periodic_polling", acc)
+        self.assertIn("operation_reduction_vs_std_edq", acc)
+        self.assertGreater(acc["operation_reduction_vs_periodic_polling"], 0.0)
+        self.assertGreater(acc["operation_reduction_vs_std_edq"], 0.0)
+
+    def test_12_distributed_credit_recovery_reaches_quiescence(self):
+        result = asyncio.run(simulate_quiescence(node_count=1_000, seed=7))
+        self.assertEqual(result["root_returned_credit"], 1.0)
+        self.assertTrue(result["quiescence_detected"])
+        self.assertTrue(result["queues_empty"])
+        self.assertEqual(result["deadlocks"], 0)
+        self.assertEqual(result["livelocks"], 0)
+        self.assertGreater(result["messages_processed"], 1_000)
+        self.assertGreater(result["mean_message_latency_ms"], 0.0)
 
 if __name__ == "__main__":
     unittest.main(verbosity=2)
