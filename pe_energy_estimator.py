@@ -1,13 +1,12 @@
 """
-Artificial Cognitive Computer (ACC) - Physical Execution (PE) Energy & Latency Model
-Addresses Whitepaper Section 6 (PE Research Path) and Section 9 (Calibrated Energy Modeling).
-Explicitly accounts for BOTH active event processing energy AND quiescent state retention
-energy across all 10,000 nodes (per Whitepaper Sec. 5: Quiescence != Zero Power).
+Artificial Cognitive Computer (ACC) - Illustrative Physical Execution Energy Model.
+Uses explicit assumptions for active-operation costs and idle retention. These values
+are not calibrated measurements and require independent validation.
 Author: BOX
 """
 
 class PhysicalExecutionModel:
-    """Calibrated analytical energy model based on published semiconductor literature."""
+    """Assumption-based analytical energy model; not a hardware measurement."""
     def __init__(self, num_nodes=10000):
         self.num_nodes = num_nodes
         # Energy constants in picojoules (pJ) per operation/access
@@ -52,7 +51,7 @@ class PhysicalExecutionModel:
         return results
 
 if __name__ == "__main__":
-    print("=== ACC Physical Execution (PE) Calibrated Energy Comparison (10,000 Nodes, 10ms Window) ===\n")
+    print("=== ACC Illustrative PE Energy Model (10,000 Nodes, 10ms Window) ===\n")
     model = PhysicalExecutionModel(num_nodes=10000)
 
     # Compare Periodic Scan (20,000 ops, 10,000 active nodes) vs ACC QRA (15 ops, 5 active nodes)

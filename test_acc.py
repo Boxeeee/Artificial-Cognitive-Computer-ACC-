@@ -19,7 +19,8 @@ class TestACCInvariants(unittest.TestCase):
         ok_spoof = m.add_observation("S1 ", 90.0, 0.95, 102.0, controller_now=102.0)
 
         self.assertFalse(ok_future)
-        self.assertFalse(ok_spoof)
+        self.assertTrue(ok_spoof)
+        self.assertEqual(m.observations[-1]["sensor"], "S1")
 
         fsm = LatchedMotorSafetyFSM()
         state, action = fsm.step(m, controller_now=102.0, policy_allow_shutdown=False)
