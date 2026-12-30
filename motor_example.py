@@ -50,12 +50,16 @@ class LatchedMotorSafetyFSM:
 
         hot = [o for o in latest_trusted.values() if o["temp_c"] >= self.CRITICAL_TEMP_C]
         all_cool = (len(latest_trusted) >= 2) and all(o["temp_c"] <= self.SAFE_COOL_TEMP_C for o in latest_trusted.values())
+        recovery_ready = (len(latest_trusted) >= 2) and all(o["temp_c"] < self.CRITICAL_TEMP_C for o in latest_trusted.values())
 
         if all_cool:
             if self.cool_since is None:
                 self.cool_since = controller_now
         else:
             self.cool_since = None
+
+        if not latest_trusted and self.state in ("NORMAL", "WARNING", "SENSOR_FAULT"):
+            self.state = "SENSOR_FAULT"
 
         if len(hot) >= 2:
             avg_conf = sum(o["reliability"] for o in hot) / len(hot)
@@ -67,18 +71,22 @@ class LatchedMotorSafetyFSM:
         elif len(hot) == 1:
             if self.state == "NORMAL":
                 self.state = "WARNING"
+            elif self.state == "SENSOR_FAULT":
+                self.state = "WARNING"
         else:
             if self.state in ("LATCHED_ALARM", "EMERGENCY_SHUTDOWN"):
                 sustained = (self.cool_since is not None) and ((controller_now - self.cool_since) >= self.MIN_COOL_HOLD_SEC)
                 if sustained and operator_reset:
                     self.state = "NORMAL"
-            elif self.state == "WARNING" and all_cool:
+            elif self.state in ("WARNING", "SENSOR_FAULT") and recovery_ready:
                 self.state = "NORMAL"
 
         if self.state == "EMERGENCY_SHUTDOWN":
             return self.state, ("EXECUTE_SHUTDOWN" if policy_allow_shutdown else "HOLD_SHUTDOWN_AWAITING_POLICY")
         if self.state == "LATCHED_ALARM":
             return self.state, ("EXECUTE_DERATE" if policy_allow_derate else "HOLD_DERATE_AWAITING_POLICY")
+        if self.state == "SENSOR_FAULT":
+            return self.state, "RAISE_SENSOR_FAULT"
         if self.state == "WARNING":
             return self.state, "POLL_SECONDARY_SENSORS"
         return self.state, "NORMAL_RUN"

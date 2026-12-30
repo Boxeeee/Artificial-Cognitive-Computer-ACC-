@@ -15,4 +15,8 @@ jobs:
         run: python -m unittest test_acc.py
       - name: Run ACC Benchmark Suite
         run: python benchmark_suite.py
+      - name: Run Motor Example
+        run: python motor_example.py
+      - name: Run Fault Detection Study
+        run: python fault_detection_study.py
         

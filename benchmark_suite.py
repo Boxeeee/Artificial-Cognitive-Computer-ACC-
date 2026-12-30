@@ -19,6 +19,7 @@ class HardenedDCRNode:
         self.node_id = node_id
         self.current_value = 25.0
         self.history = []
+        self.event_log = []
         self.neighbors = {}  # {neighbor_id: semantic_weight w_ij}
         self.activation_threshold = 0.65
 
@@ -71,8 +72,18 @@ class ACCBenchmarkEngine:
             total_ops += 1
             relevance = min(1.0, abs(val - self.nodes[node_id].current_value) / 50.0)
             score = (relevance * 0.5) + (urg * 0.3) + (conf * 0.2)
+            woke = score >= self.nodes[node_id].activation_threshold
+            self.nodes[node_id].event_log.append({
+                "value": val,
+                "source": ev["source"],
+                "event_time": ev_time,
+                "record_time": time.time(),
+                "confidence": conf,
+                "urgency": urg,
+                "woke": woke
+            })
 
-            if score < self.nodes[node_id].activation_threshold:
+            if not woke:
                 credit_checks_passed += 1
                 continue
 
