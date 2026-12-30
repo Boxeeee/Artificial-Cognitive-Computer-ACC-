@@ -1,3 +1,7 @@
+// Copyright (c) 2026 BOX
+// ORCID: https://orcid.org/0009-0004-8118-3626
+// SPDX-License-Identifier: Apache-2.0
+//
 // Artificial Cognitive Computer (ACC) - QRA Edge Threshold Gate (RTL Reference)
 // Exact integer arithmetic matching Python QRA scoring:
 // Score = 0.5*relevance + 0.3*urgency + 0.2*confidence

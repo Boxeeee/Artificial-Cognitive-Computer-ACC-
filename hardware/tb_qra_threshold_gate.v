@@ -1,3 +1,7 @@
+// Copyright (c) 2026 BOX
+// ORCID: https://orcid.org/0009-0004-8118-3626
+// SPDX-License-Identifier: Apache-2.0
+
 `timescale 1ns / 1ps
 
 module tb_qra_threshold_gate;

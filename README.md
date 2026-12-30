@@ -1,9 +1,24 @@
 # Artificial Cognitive Computer (ACC) — Version 3.1
 
 **An Event-Driven, Context-Aware Cognitive Computing Architecture**  
-**Author:** BOX | **Contact:** Boxeee@proton.me | **License:** CC BY 4.0
+**Author:** BOX | **ORCID:** https://orcid.org/0009-0004-8118-3626 | **Contact:** Boxeee@proton.me
+**License:** Documentation is CC BY 4.0; `.py`, `.sv`, and `.v` source files are Apache-2.0.
 
 > **Status & Scope:** This repository hosts the unified Version 3.1 technical whitepaper, formal operational semantics, reproducible Python simulations (including paired statistical fault-detection studies and asynchronous actor-based distributed quiescence), and synthesizable SystemVerilog RTL modules verified with Icarus Verilog and Yosys. It does not claim a fabricated silicon chip or calibrated hardware energy measurements.
+
+---
+
+## Licensing and Attribution
+
+Copyright (c) 2026 BOX
+
+Use of this repository is subject to the licensing terms in
+[`LICENSE.md`](./LICENSE.md). Documentation is licensed under
+[CC BY 4.0](https://creativecommons.org/licenses/by/4.0/), while Python,
+SystemVerilog, and Verilog source code is licensed under the
+[Apache License 2.0](https://www.apache.org/licenses/LICENSE-2.0).
+
+Attribution: **BOX**, ORCID **https://orcid.org/0009-0004-8118-3626**.
 
 ---
 
