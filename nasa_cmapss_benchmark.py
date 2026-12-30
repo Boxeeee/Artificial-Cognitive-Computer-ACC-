@@ -1,8 +1,7 @@
 """Reproducible NASA C-MAPSS FD001 telemetry benchmark.
 
-The default loader uses the public NASA archive when available and falls back
-to a deterministic FD001-shaped generator for offline environments. Set
-NASA_CMAPSS_FD001 to a local ``train_FD001.txt`` to use a local copy.
+Use ``--data-dir`` for local raw files, ``--download`` to fetch/cache the
+official archive, or run without either option for deterministic synthetic data.
 """
 
 import argparse
@@ -76,7 +75,7 @@ def _fallback_fd001(engine_count=24, seed=2026):
     return rows
 
 
-def _parse_fd001(path):
+def _parse_fd001(path, rul_path=None, engine_id_offset=0):
     rows = []
     with open(path, "r", encoding="utf-8") as dataset:
         for line_number, line in enumerate(dataset, 1):
@@ -87,7 +86,7 @@ def _parse_fd001(path):
                 raise ValueError(f"{path}:{line_number}: expected 26 columns, got {len(fields)}")
             engine_id, cycle = int(fields[0]), int(fields[1])
             rows.append({
-                "engine_id": engine_id,
+                "engine_id": engine_id + engine_id_offset,
                 "cycle": cycle,
                 "sensors": [float(value) for value in fields[5:]],
                 "glitch": False,
@@ -100,16 +99,33 @@ def _parse_fd001(path):
     last_cycles = {}
     for row in rows:
         last_cycles[row["engine_id"]] = max(last_cycles.get(row["engine_id"], 0), row["cycle"])
+
+    terminal_rul = {}
+    if rul_path is not None:
+        with open(rul_path, "r", encoding="utf-8") as rul_file:
+            values = [int(line.strip()) for line in rul_file if line.strip()]
+        engine_ids = sorted(last_cycles)
+        if len(values) != len(engine_ids):
+            raise ValueError(
+                f"{rul_path}: expected {len(engine_ids)} RUL values, got {len(values)}"
+            )
+        terminal_rul = dict(zip(engine_ids, values))
+
     for row in rows:
-        row["rul"] = last_cycles[row["engine_id"]] - row["cycle"]
+        original_engine_id = row["engine_id"] - engine_id_offset
+        row["rul"] = (
+            last_cycles[row["engine_id"]] - row["cycle"] +
+            terminal_rul.get(original_engine_id, 0)
+        )
         row["fault"] = row["rul"] <= 30
     return rows
 
 
-def _download_fd001(cache_dir=DEFAULT_CACHE, timeout=5):
+def _download_fd001(cache_dir=DEFAULT_CACHE, timeout=30):
     cache_dir = Path(cache_dir)
     target = cache_dir / "train_FD001.txt"
-    if target.is_file():
+    required = (target, cache_dir / "test_FD001.txt", cache_dir / "RUL_FD001.txt")
+    if all(path.is_file() for path in required):
         return target
 
     cache_dir.mkdir(parents=True, exist_ok=True)
@@ -118,25 +134,50 @@ def _download_fd001(cache_dir=DEFAULT_CACHE, timeout=5):
     with urllib.request.urlopen(request, timeout=timeout) as response:
         archive_path.write_bytes(response.read())
     with zipfile.ZipFile(archive_path) as archive:
-        member = next((name for name in archive.namelist() if name.endswith("train_FD001.txt")), None)
-        if member is None:
-            raise ValueError("NASA archive does not contain train_FD001.txt")
-        target.write_bytes(archive.read(member))
+        for filename in ("train_FD001.txt", "test_FD001.txt", "RUL_FD001.txt"):
+            member = next((name for name in archive.namelist() if name.endswith(filename)), None)
+            if member is None:
+                if filename == "train_FD001.txt":
+                    raise ValueError("NASA archive does not contain train_FD001.txt")
+                continue
+            (cache_dir / filename).write_bytes(archive.read(member))
     archive_path.unlink()
     return target
 
 
-def load_fd001(dataset_path=None, use_download=True, engine_count=24, seed=2026):
-    """Load the standard FD001 training set or its deterministic offline fallback."""
+def load_fd001(
+    dataset_path=None, data_dir=None, use_download=False, engine_count=24, seed=2026
+):
+    """Load labeled FD001 telemetry, otherwise use the deterministic fallback."""
     requested_path = dataset_path or os.environ.get("NASA_CMAPSS_FD001")
     if requested_path:
-        return _parse_fd001(requested_path), "NASA C-MAPSS FD001 (local)"
-    if use_download:
-        try:
-            return _parse_fd001(_download_fd001()), "NASA C-MAPSS FD001"
-        except (OSError, TimeoutError, ValueError, zipfile.BadZipFile):
-            pass
-    return _fallback_fd001(engine_count=engine_count, seed=seed), "FD001-shaped deterministic fallback"
+        train_path = Path(requested_path)
+        directory = train_path.parent
+    elif data_dir:
+        directory = Path(data_dir)
+        train_path = directory / "train_FD001.txt"
+    elif use_download:
+        directory = DEFAULT_CACHE
+        train_path = directory / "train_FD001.txt"
+    else:
+        return _fallback_fd001(engine_count=engine_count, seed=seed), "FD001-shaped deterministic fallback"
+
+    if not train_path.is_file() and use_download:
+        _download_fd001(directory)
+    if not train_path.is_file():
+        raise FileNotFoundError(f"FD001 training file not found: {train_path}")
+
+    rows = _parse_fd001(train_path)
+    test_path = directory / "test_FD001.txt"
+    rul_path = directory / "RUL_FD001.txt"
+    if test_path.is_file():
+        if rul_path.is_file():
+            offset = max(row["engine_id"] for row in rows)
+            rows.extend(_parse_fd001(test_path, rul_path, engine_id_offset=offset))
+            return rows, "REAL_CMAPSS_FD001 (train + labeled test)"
+        _parse_fd001(test_path)
+        return rows, "REAL_CMAPSS_FD001 (train; test loaded without RUL labels)"
+    return rows, "REAL_CMAPSS_FD001"
 
 
 def _inject_anomalies(rows, seed=814):
@@ -253,6 +294,37 @@ def _lif_predictions(rows, scores):
     return predictions, operations
 
 
+def _ewma_predictions(rows, scores):
+    """Detect abrupt sensor deviations and sustained degradation with per-engine EWMAs."""
+    predictions = []
+    ewma = {}
+    operations = 0
+    for row in rows:
+        engine_id = row["engine_id"]
+        normalized, _ = scores[(engine_id, row["cycle"])]
+        detected = False
+        for index, _, _ in DEGRADATION_CHANNELS:
+            value = normalized[index]
+            key = (engine_id, index)
+            previous = ewma.get(key)
+            operations += 2
+            if value is None:
+                detected = True
+                operations += 1
+                continue
+            if previous is not None and abs(value - previous) >= 0.60:
+                detected = True
+                operations += 1
+            current = value if previous is None else 0.25 * value + 0.75 * previous
+            ewma[key] = current
+            if current >= 0.85:
+                detected = True
+                operations += 1
+        operations += 1
+        predictions.append(detected)
+    return predictions, operations
+
+
 def _acc_predictions(rows, scores):
     predictions = []
     previous_values = {}
@@ -321,10 +393,13 @@ def _metrics(rows, predictions):
     }
 
 
-def run_benchmark(dataset_path=None, use_download=True, engine_count=24, seed=2026):
+def run_benchmark(
+    dataset_path=None, data_dir=None, use_download=False, engine_count=24, seed=2026
+):
     """Evaluate all architectures on the same ordered telemetry stream."""
     rows, dataset_name = load_fd001(
         dataset_path=dataset_path,
+        data_dir=data_dir,
         use_download=use_download,
         engine_count=engine_count,
         seed=seed,
@@ -334,6 +409,7 @@ def run_benchmark(dataset_path=None, use_download=True, engine_count=24, seed=20
     evaluators = (
         ("Std EDQ", _edq_predictions, "No"),
         ("LIF-SNN", _lif_predictions, "No"),
+        ("Multivariate EWMA", _ewma_predictions, "No"),
         ("Proposed ACC (DCR + QRA + CP)", _acc_predictions, "Yes"),
     )
     results = {}
@@ -345,48 +421,75 @@ def run_benchmark(dataset_path=None, use_download=True, engine_count=24, seed=20
             "provenance_conflict_quarantine": support,
         }
 
-    acc_name = "Proposed ACC (DCR + QRA + CP)"
-    acc_operations = results[acc_name]["total_logical_synaptic_operations"]
-    for baseline in ("Std EDQ", "LIF-SNN"):
-        baseline_operations = results[baseline]["total_logical_synaptic_operations"]
-        results[acc_name]["operation_reduction_vs_" + baseline.lower().replace("-", "_").replace(" ", "_")] = (
-            100.0 * (baseline_operations - acc_operations) / baseline_operations
-            if baseline_operations else 0.0
-        )
+    comparison_names = {
+        "Std EDQ": "std_edq",
+        "LIF-SNN": "lif_snn",
+        "Multivariate EWMA": "ewma",
+    }
+    for name in results:
+        operations = results[name]["total_logical_synaptic_operations"]
+        for baseline, comparison_key in comparison_names.items():
+            baseline_operations = results[baseline]["total_logical_synaptic_operations"]
+            results[name]["operation_reduction_vs_" + comparison_key] = (
+                100.0 * (baseline_operations - operations) / baseline_operations
+                if baseline_operations else 0.0
+            )
     results["metadata"] = {
         "dataset": dataset_name,
+        "source": (
+            "SYNTHETIC_FD001_SHAPED"
+            if dataset_name == "FD001-shaped deterministic fallback"
+            else "REAL_CMAPSS_FD001"
+        ),
         "samples": len(rows),
         "injected_glitches": glitch_count,
+        "injected_noise_bursts": glitch_count,
     }
     return results
 
 
 def print_report(results=None):
     results = results or run_benchmark()
-    print(f"Dataset: {results['metadata']['dataset']} ({results['metadata']['samples']} cycles)")
+    print(
+        f"Dataset: {results['metadata']['source']} - {results['metadata']['dataset']} "
+        f"({results['metadata']['samples']} cycles)"
+    )
     print()
-    print("| Architecture | Total Logical / Synaptic Ops | Reduction vs Std EDQ | Reduction vs LIF-SNN | Precision | Recall | F1-Score | FPR under sensor glitches | Provenance & conflict quarantine |")
-    print("| --- | ---: | ---: | ---: | ---: | ---: | ---: | ---: | :---: |")
-    for name in ("Std EDQ", "LIF-SNN", "Proposed ACC (DCR + QRA + CP)"):
+    print("| Architecture | Total Logical / Synaptic Ops | Reduction vs Std EDQ | Reduction vs LIF-SNN | Reduction vs EWMA | Precision | Recall | F1-Score | FPR under injected bursts | Provenance & conflict quarantine |")
+    print("| --- | ---: | ---: | ---: | ---: | ---: | ---: | ---: | ---: | :---: |")
+    for name in ("Std EDQ", "LIF-SNN", "Multivariate EWMA", "Proposed ACC (DCR + QRA + CP)"):
         row = results[name]
         reduction_edq = row.get("operation_reduction_vs_std_edq", 0.0)
         reduction_lif = row.get("operation_reduction_vs_lif_snn", 0.0)
+        reduction_ewma = row.get("operation_reduction_vs_ewma", 0.0)
         print(
             f"| {name} | {row['total_logical_synaptic_operations']} | "
-            f"{reduction_edq:.2f}% | {reduction_lif:.2f}% | "
+            f"{reduction_edq:.2f}% | {reduction_lif:.2f}% | {reduction_ewma:.2f}% | "
             f"{row['precision_pct']:.2f}% | {row['recall_pct']:.2f}% | "
             f"{row['f1_pct']:.2f}% | {row['glitch_false_positive_rate_pct']:.2f}% | "
             f"{row['provenance_conflict_quarantine']} |"
         )
-    print(f"\nInjected sensor glitches/spoofs: {results['metadata']['injected_glitches']}")
+    print(
+        f"\nInjected sensor noise bursts: {results['metadata']['injected_noise_bursts']}"
+    )
 
 
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
-    parser.add_argument("--dataset", help="path to NASA train_FD001.txt")
-    parser.add_argument("--no-download", action="store_true", help="use deterministic fallback when no local file is given")
+    parser.add_argument("--data-dir", help="directory containing train_FD001.txt and optional test/RUL files")
+    parser.add_argument("--dataset", help="legacy path to train_FD001.txt")
+    parser.add_argument("--download", action="store_true", help="download and cache the official FD001 archive")
+    parser.add_argument("--no-download", action="store_true", help=argparse.SUPPRESS)
     args = parser.parse_args()
-    print_report(run_benchmark(dataset_path=args.dataset, use_download=not args.no_download))
+    if args.dataset and args.data_dir:
+        parser.error("--dataset and --data-dir cannot be used together")
+    print_report(
+        run_benchmark(
+            dataset_path=args.dataset,
+            data_dir=args.data_dir,
+            use_download=args.download and not args.no_download,
+        )
+    )
 
 
 if __name__ == "__main__":

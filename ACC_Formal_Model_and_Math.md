@@ -67,3 +67,13 @@ Where (these are model assumptions, not calibrated device measurements):
 * $E_{\text{communication}} = N_{hops} \cdot (e_{link} + e_{router})$ (On-chip event routing energy across propagation depth $d$).
 * $E_{\text{idle}} = N \cdot P_{retention} \cdot T$ (Continuous static state-retention power across all quiescent nodes).
 * $E_{\text{control}} = N_{events} \cdot e_{gate} + N_{active} \cdot e_{credit}$ (Hardware threshold comparator + credit-based quiescence tracking overhead).
+
+## 5. Time-Multiplexed Physical Execution (PE) Mapping
+
+`hardware/qra_node_unit.sv` describes one physical, clock-gated GALS PE, not one instantiated RTL core per graph node. Its `NODE_ID_WIDTH` parameter defaults to 10, allowing the tile scheduler to select among $M = 2^{10} = 1{,}024$ virtual node contexts using `node_id`; `node_id_out` tags forwarded work for the selected context. A larger graph can be divided among multiple PE/tile pairs. The PE's active 64-bit epoch Bloom filter hashes event tokens with the folded node ID and resets its active filter when either the node context or event epoch changes, preventing one selected context's bits from being treated as another's history.
+
+Persistent per-node state belongs in tile-local ReRAM/MRAM/SRAM and is selected by the context ID. The current RTL demonstrates context selection and context-isolated active Bloom-filter behavior; it does not implement a backing-memory interface or save/restore snapshots of the Bloom filter. That storage/controller is an integration boundary, not part of the synthesized PE count. With the updated context logic, Yosys generic synthesis reports 7,836 cells, including 112 flip-flops and no memory blocks, for one PE. A simple area amortization is:
+$$A_{\text{virtual node}} = \frac{A_{\text{physical PE}}}{M}$$
+which is 7.65 generic cells per virtual node at $M=1{,}024$; the PE flip-flop contribution is 0.11 per virtual node. The same first-order division applies to the PE's static leakage contribution, with memory, tile control, and scheduling overhead accounted separately. Amortization does not imply 1,024-way simultaneous execution: virtual nodes share PE service time.
+
+The RTL testbench switches between distinct `node_id` values while exercising the four-phase `req/ack` handshake and quiescent clock gating. `hardware/openroad/` supplies an optional OpenROAD-flow-scripts configuration for SkyWater `sky130hd` at a 10 ns target period; its area, timing, and power results are implementation estimates rather than calibrated silicon measurements.

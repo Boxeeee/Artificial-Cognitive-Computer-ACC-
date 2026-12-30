@@ -12,11 +12,11 @@ jobs:
         with:
           python-version: '3.10'
       - name: Run ACC Unit Tests
-        run: python -m unittest test_acc.py
+        run: python test_acc.py
       - name: Run Industrial Telemetry Benchmark
         run: python real_world_telemetry_benchmark.py
       - name: Run NASA C-MAPSS FD001 Benchmark
-        run: python nasa_cmapss_benchmark.py --no-download
+        run: python nasa_cmapss_benchmark.py
       - name: Run Distributed Quiescence Simulation
         run: python distributed_quiescence_sim.py
       - name: Install SystemVerilog simulator and synthesis tool
