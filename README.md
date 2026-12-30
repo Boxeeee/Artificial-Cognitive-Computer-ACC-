@@ -60,10 +60,28 @@ ACC organizes computation around four core dimensions supported by a cross-cutti
 
 ### 4. Dense Topology & Hardware RTL Verification
 * **Small-World Containment (`dense_topology_study.py`, 5,000 nodes, $k=25$):** Adaptive damping limits moderate events to **1 node (0.02%)** while critical alerts wake **28 nodes (0.56%)**.
+* **Hierarchical Routing (5,000-node mesh, 512-packet burst):** The deterministic routing model compares adaptive flat XY/YX routes with an 8×8 cluster mesh and four independently arbitrated lanes. Flat routing measured **15.40 mean / 114 worst-case hops**, **4.10%** link collisions, and peak lane load 3. Hierarchical routing measured **7.21 mean / 23 worst-case hops**, **0.16%** collisions, and peak lane load 2; its conservative configured bound is **44 hops**. Collision improvements assume four lanes and load-aware route selection, so they are not a like-for-like single-wire comparison. Run `python dense_topology_study.py --nodes 5000 --events 128 --fanout 4`; the study requires at least 1,000 nodes.
 * **GALS SystemVerilog RTL & Yosys Gate-Level Synthesis (`hardware/qra_node_unit.sv`):** The time-multiplexed PE carries a 10-bit virtual-node context, scopes its active epoch Bloom filter to that context, uses four-phase `req/ack` handshaking, and disables its clock while quiescent. Current Yosys generic synthesis reports **7,836 cells**, including **112 flip-flops** and **0 memory blocks**, for one physical PE. Dividing by $M=1{,}024$ gives **7.65 generic cells per virtual node** (including 0.11 PE flip-flops per node); this simple area amortization assumes node-local persistent state resides in external/tile memory, not duplicated in the PE.
 * **Hardware Verification & Physical Flow:** Icarus verifies node-context switching and GALS behavior; Yosys reports generic synthesis cells and flip-flops. `hardware/openroad/run_openroad.sh` runs the OpenROAD-flow-scripts `sky130hd` flow at a 10 ns target period and prints post-route area, WNS, estimated maximum frequency, and power when metrics are available. These are flow estimates, not fabricated-silicon measurements.
 
-### 5. FD001 Telemetry Anomaly-Detection Benchmark (`nasa_cmapss_benchmark.py`)
+### 5. Illustrative Competitor Comparison (`competitor_benchmark.py`)
+
+Technology-normalized scenario estimates at 28 nm are printed alongside 130 nm estimates by the script:
+
+| Architecture | Energy / event-op (pJ) | Idle power (µW) | Wake-up (µs) | Area efficiency (events/s/mm²) |
+| :--- | ---: | ---: | ---: | ---: |
+| ARM Cortex-M4 (periodic baseline) | 6.53 | 87.1 | 25 | 1.03×10⁷ |
+| TinyML edge accelerator | 8 | 350 | 8 | 1.00×10⁷ |
+| Intel Loihi-class neuromorphic | 116 | 4,500 | 10 | 4.17×10⁶ |
+| IBM TrueNorth-class neuromorphic | 26 | 70 | 1 | 9.30×10⁸ |
+| ACC QRA event tile (modeled) | 5 | 15 | 2 | 2.00×10⁷ |
+
+**These are illustrative model outputs, not direct competitor measurements.** Architecture inputs are explicit assumptions in the script; first-order normalization geometrically scales area and uses a voltage proxy for energy and idle power, while holding throughput and wake latency fixed. Workloads, memory, process libraries, and measurement methodology are not matched. Do not use the table as evidence of measured silicon performance.
+
+### 6. Multimodal Cognitive Fusion (`cognitive_fusion_benchmark.py`)
+* On **2,000 deterministic synthetic samples** with noisy 12-bin acoustic and vibration streams (Gaussian σ=0.9), an event threshold followed by temporal nearest-template fusion reached **83.9% acoustic-only**, **83.2% vibration-only**, and **92.4% fused** accuracy. This software pattern-recognition task requires no hardware redesign and is a synthetic benchmark, not a real sensor dataset.
+
+### 7. FD001 Telemetry Anomaly-Detection Benchmark (`nasa_cmapss_benchmark.py`)
 
 Results on the deterministic synthetic FD001-shaped dataset with **216 injected sensor noise bursts**:
 
@@ -95,23 +113,38 @@ Negative operation savings indicate that the architecture uses more operations t
     # 5. Run dense small-world activation storm study
     python dense_topology_study.py
 
-    # 6. Compute five-term physical energy bounds
+    # 6. Compare illustrative architecture-level energy/power/latency models
+    python competitor_benchmark.py
+
+    # 7. Run multimodal acoustic + vibration pattern recognition
+    python cognitive_fusion_benchmark.py
+
+    # 8. Compute five-term physical energy bounds
     python pe_energy_estimator.py
 
-    # 7. Run deterministic synthetic data; use --data-dir or --download for real NASA FD001
+    # 9. Run deterministic synthetic data; use --data-dir or --download for real NASA FD001
     python nasa_cmapss_benchmark.py
     python nasa_cmapss_benchmark.py --data-dir /path/to/CMAPSSData
     python nasa_cmapss_benchmark.py --download
 
-    # 8. Run RTL simulations (requires Icarus Verilog)
+    # 10. Run RTL simulations (requires Icarus Verilog)
     iverilog -g2012 -s tb_qra_node_unit -o /tmp/qra_node_unit_tb hardware/qra_node_unit.sv hardware/tb_qra_node_unit.sv && vvp /tmp/qra_node_unit_tb
     iverilog -g2012 -s tb_qra_threshold_gate -o /tmp/qra_threshold_gate_tb hardware/qra_threshold_gate.v hardware/tb_qra_threshold_gate.v && vvp /tmp/qra_threshold_gate_tb
+    iverilog -g2012 -s tb_acc_fpga_top -o /tmp/acc_fpga_top_tb hardware/qra_node_unit.sv hardware/fpga/acc_fpga_top.sv hardware/fpga/tb_acc_fpga_top.sv && vvp /tmp/acc_fpga_top_tb
 
-    # 9. Synthesize the GALS QRA node unit (requires Yosys)
+    # 11. Synthesize the GALS QRA node unit (requires Yosys)
     yosys -p "read_verilog -sv hardware/qra_node_unit.sv; synth -top qra_node_unit; stat"
 
-    # 10. Run the optional SkyWater 130nm physical-design flow
+    # 12. Map the parameterized FPGA array to Xilinx-7 LUTs/FFs (requires Yosys synth_xilinx)
+    hardware/fpga/run_yosys_synth.sh
+    NODE_COUNT=8 hardware/fpga/run_yosys_synth.sh
+
+    # 13. Run the optional SkyWater 130nm physical-design flow
     hardware/openroad/run_openroad.sh
+
+`hardware/fpga/acc_fpga.xdc` sets a 10 ns (100 MHz) clock and generic I/O timing budgets for Artix-7/Zynq-7000. Board-specific package pins and I/O standards must be supplied by the target board project. The synthesis script reports mapped LUT and flip-flop counts and Yosys combinational logic depth; its critical-path nanosecond value is only a configurable LUT-delay proxy (`LUT_DELAY_NS`, default 0.20 ns/level), not placement/routing static timing analysis.
+
+With Yosys 0.33, the default four-node array maps to **24,439 LUTs / 1,202 flip-flops** and a **487-level (97.40 ns proxy)** longest path. This proxy is above the 10 ns target and indicates that the current RTL is not timing-closed; FPGA deployment requires device-specific implementation/STA and likely pipelining or optimization of the variable credit divider.
 
 ---
 

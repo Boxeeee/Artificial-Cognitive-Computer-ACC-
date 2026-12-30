@@ -19,10 +19,20 @@ jobs:
         run: python nasa_cmapss_benchmark.py
       - name: Run Distributed Quiescence Simulation
         run: python distributed_quiescence_sim.py
+      - name: Run Technology-Normalized Competitor Model
+        run: python competitor_benchmark.py
+      - name: Run Dense Topology and Hierarchical Routing Study
+        run: python dense_topology_study.py
+      - name: Run Multimodal Cognitive Fusion Benchmark
+        run: python cognitive_fusion_benchmark.py
       - name: Install SystemVerilog simulator and synthesis tool
         run: sudo apt-get update && sudo apt-get install -y iverilog yosys
       - name: Run QRA Node RTL Testbench
         run: iverilog -g2012 -s tb_qra_node_unit -o /tmp/qra_node_unit_tb hardware/qra_node_unit.sv hardware/tb_qra_node_unit.sv && vvp /tmp/qra_node_unit_tb
+      - name: Run FPGA Top-Level RTL Testbench
+        run: iverilog -g2012 -s tb_acc_fpga_top -o /tmp/acc_fpga_top_tb hardware/qra_node_unit.sv hardware/fpga/acc_fpga_top.sv hardware/fpga/tb_acc_fpga_top.sv && vvp /tmp/acc_fpga_top_tb
+      - name: Synthesize FPGA Top-Level for Xilinx-7
+        run: hardware/fpga/run_yosys_synth.sh
       - name: Synthesize QRA Node RTL
         run: yosys -p "read_verilog -sv hardware/qra_node_unit.sv; synth -top qra_node_unit; stat"
       - name: Run QRA Threshold Gate RTL Testbench
