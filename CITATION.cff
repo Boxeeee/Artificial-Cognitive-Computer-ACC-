@@ -1,7 +1,7 @@
 cff-version: 1.2.0
-message: "If you use this architecture specification, formal model, or simulation code in your research, please cite it as below."
+message: "If you use this architecture specification, formal model, simulation suite, or RTL modules in your research, please cite it as below."
 title: "Artificial Cognitive Computer (ACC): An Event-Driven, Context-Aware Cognitive Computing Architecture"
-version: 2.0.0
+version: 2.1.0
 date-released: 2026-12-30
 authors:
   - alias: "BOX"
@@ -14,4 +14,5 @@ keywords:
   - sparse-activation
   - quiescent-reactive-systems
   - neuromorphic-computing
-abstract: "A unified technical specification, formal mathematical model, and reproducible software proof-of-concept for the Artificial Cognitive Computer (ACC), integrating Dynamic Cognitive Representation (DCR), decoupled Cognitive Processing (CP), and Quiescent Reactive Architecture (QRA)."
+  - systemverilog-rtl
+abstract: "Unified technical whitepaper (V2.1), formal operational semantics, paired fault-detection benchmarks, asynchronous distributed quiescence simulations, and synthesizable SystemVerilog RTL verification for the Artificial Cognitive Computer (ACC)."
