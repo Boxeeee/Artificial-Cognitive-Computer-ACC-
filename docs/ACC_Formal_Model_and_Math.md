@@ -1,6 +1,7 @@
 # Artificial Cognitive Computer (ACC) — Formal Mathematical Model & Operational Semantics
 **Addressing Peer-Review Critiques on Formalism, Distributed Quiescence, Cycle Prevention & Five-Term Energy Accounting**  
-**Author:** BOX | **Contact:** Boxeee@proton.me | **License:** CC BY 4.0
+**Document version:** V3.3.0 | **Date:** December 2026
+**Author:** BOX (ORCID: 0009-0004-8118-3626) | **Contact:** Boxeee@proton.me | **License:** CC BY 4.0
 
 The equations below describe proposed target semantics. They are not all implemented by the software proof of concept; in particular, its credit accounting is centralized.
 
@@ -41,6 +42,7 @@ Combined with per-event epoch tokens $\tau_k$ (Visited Set / Bloom Filter at har
 An empty local event queue does **not** imply global quiescence in distributed execution. A distributed implementation would need a termination-detection protocol. The current benchmark instead maintains event credits in one central process and checks that returned credit sums to the initial credit; this is a centralized accounting check, not an implementation of Dijkstra-Scholten:
 * An initiating root event injects total credit $C_{total} = 1.0$.
 * Whenever an active node $i$ spawns $m$ neighbor activations, it splits its remaining credit $C_i$ equally among the $m$ messages ($C_{child} = C_i / m$).
+* The RTL implements fixed-point credit splitting with a deterministic **32-cycle iterative restoring divider**. Credit forwarding waits for the division to complete; the quotient and remainder are then distributed exactly across the selected neighbors, preserving the total credit without a combinational divider on the critical path.
 * In the proposed protocol, a node finishing local evaluation with no further messages returns its held credit $C_i$ to the root accumulator.
 * **Target Global Quiescence Invariant:** In a correct distributed protocol, quiescence requires:
   $$\sum_{j \in \text{Returned}} C_j = C_{total} \quad \land \quad \forall i \in \mathcal{E}, \; \text{Queue}_i = \emptyset$$
@@ -72,7 +74,7 @@ Where (these are model assumptions, not calibrated device measurements):
 
 `hardware/qra_node_unit.sv` describes one physical, clock-gated GALS PE, not one instantiated RTL core per graph node. Its `NODE_ID_WIDTH` parameter defaults to 10, allowing the tile scheduler to select among $M = 2^{10} = 1{,}024$ virtual node contexts using `node_id`; `node_id_out` tags forwarded work for the selected context. A larger graph can be divided among multiple PE/tile pairs. The PE's active 64-bit epoch Bloom filter hashes event tokens with the folded node ID and resets its active filter when either the node context or event epoch changes, preventing one selected context's bits from being treated as another's history.
 
-Persistent per-node state belongs in tile-local ReRAM/MRAM/SRAM and is selected by the context ID. The current RTL demonstrates context selection and context-isolated active Bloom-filter behavior; it does not implement a backing-memory interface or save/restore snapshots of the Bloom filter. That storage/controller is an integration boundary, not part of the synthesized PE count. With the updated context logic, Yosys generic synthesis reports 7,836 cells, including 112 flip-flops and no memory blocks, for one PE. A simple area amortization is:
+Persistent per-node state belongs in tile-local ReRAM/MRAM/SRAM and is selected by the context ID. The current RTL demonstrates context selection and context-isolated active Bloom-filter behavior; it does not implement a backing-memory interface or save/restore snapshots of the Bloom filter. That storage/controller is an integration boundary, not part of the synthesized PE count. With the updated context logic, Yosys generic synthesis reports 7,836 cells, including 112 flip-flops and no memory blocks, for one PE. Separately, the optimized four-node FPGA array (`hardware/fpga/acc_fpga_top.sv`) using the 32-cycle iterative restoring divider reports **1,757 LUTs, 1,578 flip-flops, and 27 pre-LUT-map logic levels**, a **~5.40 ns / 185.19 MHz timing proxy** against the 100 MHz target. This is a synthesis proxy, not placement-and-routing static timing analysis. A simple area amortization is:
 $$A_{\text{virtual node}} = \frac{A_{\text{physical PE}}}{M}$$
 which is 7.65 generic cells per virtual node at $M=1{,}024$; the PE flip-flop contribution is 0.11 per virtual node. The same first-order division applies to the PE's static leakage contribution, with memory, tile control, and scheduling overhead accounted separately. Amortization does not imply 1,024-way simultaneous execution: virtual nodes share PE service time.
 

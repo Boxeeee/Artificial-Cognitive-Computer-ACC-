@@ -1,10 +1,10 @@
-# Artificial Cognitive Computer (ACC) — Version 3.2.1
+# Artificial Cognitive Computer (ACC) — Version 3.3.0
 
 **An Event-Driven, Context-Aware Cognitive Computing Architecture**  
 **Author:** BOX | **ORCID:** https://orcid.org/0009-0004-8118-3626 | **Contact:** Boxeee@proton.me
 **License:** Documentation is CC BY 4.0; `.py`, `.sv`, and `.v` source files are Apache-2.0.
 
-> **Status & Scope:** This repository hosts the unified Version 3.2.1 technical whitepaper, formal operational semantics, reproducible Python simulations (including paired statistical fault-detection studies and asynchronous actor-based distributed quiescence), and synthesizable SystemVerilog RTL modules verified with Icarus Verilog and Yosys. It does not claim a fabricated silicon chip or calibrated hardware energy measurements.
+> **Status & Scope:** This repository hosts the unified Version 3.3.0 technical whitepaper, formal operational semantics, reproducible Python simulations (including paired statistical fault-detection studies and asynchronous actor-based distributed quiescence), and synthesizable SystemVerilog RTL modules verified with Icarus Verilog and Yosys. It does not claim a fabricated silicon chip or calibrated hardware energy measurements.
 
 ---
 
@@ -24,7 +24,7 @@ Attribution: **BOX**, ORCID **https://orcid.org/0009-0004-8118-3626**.
 
 ## Core Documentation
 
-* **[ACC_Whitepaper_V3_2_1_Final.pdf](./docs/ACC_Whitepaper_V3_2_1_Final.pdf)** — Primary architectural specification, formal math, related work, benchmarks, analytical energy model, and RTL verification.
+* **[ACC_Whitepaper_V3_3_0_Final.pdf](./docs/ACC_Whitepaper_V3_3_0_Final.pdf)** — Primary architectural specification, formal math, related work, benchmarks, analytical energy model, and RTL verification.
 * **[ACC_Formal_Model_and_Math.md](./docs/ACC_Formal_Model_and_Math.md)** — Markdown source for DCR 6-tuple semantics, adaptive thresholding, cycle prevention, and five-term energy equations.
 
 ---
@@ -61,7 +61,7 @@ ACC organizes computation around four core dimensions supported by a cross-cutti
 ### 4. Dense Topology & Hardware RTL Verification
 * **Small-World Containment (`experiments/dense_topology_study.py`, 5,000 nodes, $k=25$):** Adaptive damping limits moderate events to **1 node (0.02%)** while critical alerts wake **28 nodes (0.56%)**.
 * **Hierarchical Routing (5,000-node mesh, 512-packet burst):** The deterministic routing model compares adaptive flat XY/YX routes with an 8×8 cluster mesh and four independently arbitrated lanes. Flat routing measured **15.40 mean / 114 worst-case hops**, **4.10%** link collisions, and peak lane load 3. Hierarchical routing measured **7.21 mean / 23 worst-case hops**, **0.16%** collisions, and peak lane load 2; its conservative configured bound is **44 hops**. Collision improvements assume four lanes and load-aware route selection, so they are not a like-for-like single-wire comparison. Run `python -m experiments.dense_topology_study --nodes 5000 --events 128 --fanout 4`; the study requires at least 1,000 nodes.
-* **GALS SystemVerilog RTL & Yosys Gate-Level Synthesis (`hardware/qra_node_unit.sv`):** The time-multiplexed PE carries a 10-bit virtual-node context, scopes its active epoch Bloom filter to that context, uses four-phase `req/ack` handshaking, and disables its clock while quiescent. Current Yosys generic synthesis reports **7,836 cells**, including **112 flip-flops** and **0 memory blocks**, for one physical PE. Dividing by $M=1{,}024$ gives **7.65 generic cells per virtual node** (including 0.11 PE flip-flops per node); this simple area amortization assumes node-local persistent state resides in external/tile memory, not duplicated in the PE.
+* **GALS SystemVerilog RTL & Yosys Gate-Level Synthesis (`hardware/qra_node_unit.sv`):** The time-multiplexed PE carries a 10-bit virtual-node context, scopes its active epoch Bloom filter to that context, uses four-phase `req/ack` handshaking, and disables its clock while quiescent. The separately reported Yosys generic synthesis of one physical PE is **7,836 cells**, including **112 flip-flops** and **0 memory blocks**. Dividing by $M=1{,}024$ gives **7.65 generic cells per virtual node** (including 0.11 PE flip-flops per node); this simple area amortization assumes node-local persistent state resides in external/tile memory, not duplicated in the PE. The FPGA PPA summary below is a different, four-node LUT-mapped array flow.
 * **Hardware Verification & Physical Flow:** Icarus verifies node-context switching and GALS behavior; Yosys reports generic synthesis cells and flip-flops. `hardware/openroad/run_openroad.sh` runs the OpenROAD-flow-scripts `sky130hd` flow at a 10 ns target period and prints post-route area, WNS, estimated maximum frequency, and power when metrics are available. These are flow estimates, not fabricated-silicon measurements.
 
 ### 5. Illustrative Competitor Comparison (`benchmarks/competitor_benchmark.py`)
@@ -128,12 +128,14 @@ Synthesis and physical-design scripts export summaries under [`hardware/reports/
 | FPGA / Xilinx-7 | 1,757 LUTs / 1,578 FFs; 27 logic levels; 5.40 ns proxy | 185.19 MHz (proxy) | Not estimated | [`yosys_utilization.rpt`](./hardware/reports/yosys_utilization.rpt) |
 | ASIC / sky130hd | Pending OpenROAD run (sky130hd) | Pending OpenROAD run (sky130hd) | Pending OpenROAD run (sky130hd) | [`openroad_ppa_summary.txt`](./hardware/reports/openroad_ppa_summary.txt) |
 
-The four-node FPGA synthesis now reports a 27-level pre-LUT-map logic-depth
-proxy (5.40 ns, or 185.19 MHz at the configured 0.20 ns/level assumption),
-within the 10 ns / 100 MHz budget. This is a synthesis proxy, not placement or
-routing static timing analysis, so device implementation/STA is still required
-to establish actual timing closure. OpenROAD results are tool estimates, not
-fabricated-silicon measurements. See
+The four-node FPGA synthesis uses the deterministic **32-cycle iterative
+restoring divider** for fixed-point credit splitting and reports 1,757 LUTs,
+1,578 flip-flops, and a 27-level pre-LUT-map logic-depth proxy (about 5.40 ns,
+or 185.19 MHz at the configured 0.20 ns/level assumption). The proxy is within
+the 10 ns / 100 MHz target; it is not placement or routing static timing
+analysis, so device implementation/STA is still required to establish actual
+timing closure. OpenROAD results are tool estimates, not fabricated-silicon
+measurements. See
 [`hardware/reports/README.md`](./hardware/reports/README.md) for units and
 interpretation guidance.
 
@@ -152,7 +154,7 @@ hardware/openroad/run_openroad.sh
 
 `hardware/fpga/acc_fpga.xdc` sets a 10 ns (100 MHz) clock and generic I/O timing budgets for Artix-7/Zynq-7000. Board-specific package pins and I/O standards must be supplied by the target board project. The synthesis script reports mapped LUT and flip-flop counts and Yosys combinational logic depth; its critical-path nanosecond value is only a configurable LUT-delay proxy (`LUT_DELAY_NS`, default 0.20 ns/level), not placement/routing static timing analysis.
 
-With Yosys 0.33, the optimized default four-node array maps to **1,757 LUTs / 1,578 flip-flops** with a **27-level (5.40 ns proxy)** longest path, corresponding to a **185.19 MHz proxy**. The pre-LUT-map logic-depth proxy is within the 10 ns target; FPGA deployment still requires device-specific implementation/STA to establish actual timing closure.
+With Yosys 0.33, the optimized default four-node array maps to **1,757 LUTs / 1,578 flip-flops** with **27 pre-LUT-map logic levels** (about **5.40 ns / 185.19 MHz proxy**) using the **32-cycle iterative restoring divider**. The logic-depth proxy is within the 10 ns target; FPGA deployment still requires device-specific implementation/STA to establish actual timing closure.
 
 ---
 
@@ -160,4 +162,4 @@ With Yosys 0.33, the optimized default four-node array maps to **1,757 LUTs / 1,
 
 If you reference this work, please use the metadata in [`CITATION.cff`](./CITATION.cff) or cite:
 
-> BOX. (2026). *Artificial Cognitive Computer (ACC): An Event-Driven, Context-Aware Cognitive Computing Architecture (Version 3.2.1)*. Open-Source Research Proposal.
+> BOX. (2026). *Artificial Cognitive Computer (ACC): An Event-Driven, Context-Aware Cognitive Computing Architecture (Version 3.3.0)*. Open-Source Research Proposal.
