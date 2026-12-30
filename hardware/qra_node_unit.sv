@@ -39,6 +39,7 @@ module qra_node_unit #(
     typedef enum logic [2:0] {
         QUIESCENT,
         EVALUATE_EVENT,
+        WAIT_CREDIT_DIVIDE,
         WAIT_ACK_HIGH,
         WAIT_ACK_LOW,
         WAIT_REQ_LOW
@@ -57,9 +58,20 @@ module qra_node_unit #(
     logic [5:0] hash_one;
     logic [5:0] hash_two;
     logic bloom_epoch_matches;
+    logic [63:0] bloom_hash_one_mask;
+    logic [63:0] bloom_hash_two_mask;
     logic [31:0] alpha_product;
+    logic [31:0] dividend_shift;
+    logic [31:0] divider_quotient;
     logic [31:0] credit_quotient;
-    logic [31:0] credit_remainder;
+    logic [7:0] divider_remainder;
+    logic [7:0] credit_remainder;
+    logic [7:0] divider_divisor;
+    logic [7:0] divider_neighbor_index;
+    logic [4:0] divider_iteration;
+    logic [8:0] divider_trial_remainder;
+    logic [8:0] divider_subtracted_remainder;
+    logic divider_quotient_bit;
     integer fold_index;
 
     assign is_quiescent = handshake_state == QUIESCENT;
@@ -80,22 +92,22 @@ module qra_node_unit #(
                    event_token[23:18] ^ event_token[29:24] ^
                    {event_token[31:30], event_token[5:2]} ^
                    {node_id_fold[2:0], node_id_fold[5:3]} ^ event_epoch[5:0];
+        bloom_hash_one_mask = 64'b1 << hash_one;
+        bloom_hash_two_mask = 64'b1 << hash_two;
         bloom_epoch_matches = event_epoch == active_epoch &&
                               node_id == active_node_id;
         token_duplicate = event_valid && bloom_epoch_matches &&
                           epoch_bloom[hash_one] && epoch_bloom[hash_two];
         token_accepted = event_valid && !token_duplicate;
 
-        credit_quotient = '0;
-        credit_remainder = '0;
-        credit_out_q16_16 = '0;
-        if (neighbor_count != 0) begin
-            credit_quotient = credit_in_q16_16 / neighbor_count;
-            credit_remainder = credit_in_q16_16 % neighbor_count;
-            if (neighbor_index < neighbor_count)
-                credit_out_q16_16 = credit_quotient +
-                                    (neighbor_index < credit_remainder);
-        end
+        divider_trial_remainder = {divider_remainder, dividend_shift[31]};
+        divider_quotient_bit = divider_trial_remainder >= {1'b0, divider_divisor};
+        divider_subtracted_remainder = divider_trial_remainder -
+                                       {1'b0, divider_divisor};
+        credit_quotient = divider_quotient;
+        credit_remainder = divider_remainder;
+        credit_out_q16_16 = credit_quotient +
+                            (divider_neighbor_index < credit_remainder);
     end
 
     always_ff @(posedge clk or negedge rst_n) begin
@@ -111,6 +123,12 @@ module qra_node_unit #(
             active_epoch <= '0;
             active_node_id <= '0;
             node_id_out <= '0;
+            dividend_shift <= '0;
+            divider_quotient <= '0;
+            divider_remainder <= '0;
+            divider_divisor <= '0;
+            divider_neighbor_index <= '0;
+            divider_iteration <= '0;
             credit_valid <= 1'b0;
         end else if (gated_clk_en) begin
             req_in_meta <= req_in;
@@ -127,32 +145,50 @@ module qra_node_unit #(
                 end
                 EVALUATE_EVENT: begin
                     node_id_out <= node_id;
-                    credit_valid <= split_valid && neighbor_count != 0 &&
-                                    neighbor_index < neighbor_count;
 
                     if (event_valid) begin
                         if (!bloom_epoch_matches) begin
-                            epoch_bloom <= '0;
+                            epoch_bloom <= bloom_hash_one_mask | bloom_hash_two_mask;
                             active_epoch <= event_epoch;
                             active_node_id <= node_id;
-                            if (!token_duplicate) begin
-                                epoch_bloom[hash_one] <= 1'b1;
-                                epoch_bloom[hash_two] <= 1'b1;
-                            end
                         end else if (!token_duplicate) begin
-                            epoch_bloom[hash_one] <= 1'b1;
-                            epoch_bloom[hash_two] <= 1'b1;
+                            epoch_bloom <= epoch_bloom |
+                                           bloom_hash_one_mask |
+                                           bloom_hash_two_mask;
                         end
                     end
 
-                    if ((event_valid && event_accepted && token_accepted) ||
-                        (split_valid && neighbor_count != 0 &&
-                         neighbor_index < neighbor_count)) begin
+                    if (split_valid && neighbor_count != 0 &&
+                        neighbor_index < neighbor_count) begin
+                        dividend_shift <= credit_in_q16_16;
+                        divider_quotient <= '0;
+                        divider_remainder <= '0;
+                        divider_divisor <= neighbor_count;
+                        divider_neighbor_index <= neighbor_index;
+                        divider_iteration <= '0;
+                        handshake_state <= WAIT_CREDIT_DIVIDE;
+                    end else if (event_valid && event_accepted && token_accepted) begin
                         req_out <= 1'b1;
                         handshake_state <= WAIT_ACK_HIGH;
                     end else begin
                         ack_out <= 1'b1;
                         handshake_state <= WAIT_REQ_LOW;
+                    end
+                end
+                WAIT_CREDIT_DIVIDE: begin
+                    dividend_shift <= {dividend_shift[30:0], 1'b0};
+                    divider_quotient <= {
+                        divider_quotient[30:0], divider_quotient_bit
+                    };
+                    divider_remainder <= divider_quotient_bit ?
+                                         divider_subtracted_remainder[7:0] :
+                                         divider_trial_remainder[7:0];
+                    if (divider_iteration == 5'd31) begin
+                        credit_valid <= 1'b1;
+                        req_out <= 1'b1;
+                        handshake_state <= WAIT_ACK_HIGH;
+                    end else begin
+                        divider_iteration <= divider_iteration + 1'b1;
                     end
                 end
                 WAIT_ACK_HIGH: begin

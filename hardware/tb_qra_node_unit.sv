@@ -31,6 +31,7 @@ module tb_qra_node_unit;
     logic [31:0] credit_out_q16_16;
     logic is_quiescent;
     logic [31:0] credit_sum;
+    integer forward_wait_cycles;
     integer i;
 
     always #5 clk = ~clk;
@@ -41,11 +42,19 @@ module tb_qra_node_unit;
         begin
             req_in = 1;
             if (expect_forward) begin
-                wait (req_out);
+                forward_wait_cycles = 0;
+                while (!req_out) begin
+                    @(negedge clk);
+                    forward_wait_cycles = forward_wait_cycles + 1;
+                end
                 if (ack_out)
                     $fatal(1, "incoming request was acknowledged before downstream forwarding");
-                if (split_valid && !credit_valid)
-                    $fatal(1, "credit forwarding was not valid with the outgoing request");
+                if (split_valid) begin
+                    if (!credit_valid)
+                        $fatal(1, "credit forwarding was not valid with the outgoing request");
+                    if (forward_wait_cycles < 32)
+                        $fatal(1, "credit divider did not wait for its 32-cycle result");
+                end
                 ack_in = 1;
                 wait (!req_out);
                 if (ack_out)
@@ -137,11 +146,28 @@ module tb_qra_node_unit;
         for (i = 0; i < 3; i = i + 1) begin
             neighbor_index = i;
             transact(1);
+            if (credit_out_q16_16 !== ((i == 0) ? 32'h00005556 : 32'h00005555))
+                $fatal(1, "credit split mismatch for neighbor %0d: %h",
+                       i, credit_out_q16_16);
             credit_sum = credit_sum + credit_out_q16_16;
         end
         split_valid = 0;
         if (credit_sum !== 32'h00010000)
             $fatal(1, "fixed-point credit was not conserved: %h", credit_sum);
+
+        // Full-width credit uses exact quotient/remainder with low-index extras.
+        credit_in_q16_16 = 32'hFFFFFFFF;
+        neighbor_count = 7;
+        split_valid = 1;
+        neighbor_index = 0;
+        transact(1);
+        if (credit_out_q16_16 !== 32'h24924925)
+            $fatal(1, "full-width credit quotient/remainder was incorrect");
+        neighbor_index = 6;
+        transact(1);
+        if (credit_out_q16_16 !== 32'h24924924)
+            $fatal(1, "full-width credit quotient was incorrect");
+        split_valid = 0;
 
         $display("PASS: qra_node_unit GALS handshake, quiescence, threshold, epoch filter, and credit conservation");
         $finish;
