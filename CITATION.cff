@@ -1,7 +1,7 @@
 cff-version: 1.2.0
 message: "If you use this architecture specification, formal model, simulation suite, or RTL modules in your research, please cite it as below."
 title: "Artificial Cognitive Computer (ACC): An Event-Driven, Context-Aware Cognitive Computing Architecture"
-version: 3.0.0
+version: 3.1.0
 date-released: 2026-12-30
 authors:
   - alias: "BOX"
