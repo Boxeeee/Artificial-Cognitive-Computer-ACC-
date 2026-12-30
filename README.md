@@ -149,4 +149,25 @@ Run `benchmark_suite.py` to generate `benchmark_results.json` and print the meas
 
 `pe_energy_estimator.py` is an assumption-based analytical model, not a calibrated measurement. Its constants are illustrative and have not been independently validated. See `ACC_Whitepaper_V2_0_Results.md` for the current script outputs and their limitations.
 
+## Evidence study: neighbor cluster detection
 
+Run `python evidence_study.py`. All data is synthetic. Methods are tuned on seeds 1000-1009 and tested on seeds 3000-3099. Single snapshot:
+
+| Method | Precision | Recall | F1 | Ops |
+| :--- | ---: | ---: | ---: | ---: |
+| Local threshold | 0.449 | 1.000 | 0.619 | 100 |
+| Neighbour rule | 0.555 | 0.730 | 0.623 | 174 |
+| Two-path rule | 0.616 | 1.000 | 0.759 | 146 |
+| ACC cluster | 0.668 | 1.000 | 0.798 | 146 |
+
+Stress test with frozen parameters (F1):
+
+| Condition | Two-path | ACC cluster |
+| :--- | ---: | ---: |
+| As tuned | 0.759 | 0.798 |
+| Warm glitches x2 | 0.663 | 0.730 |
+| Warm glitches x4 | 0.487 | 0.545 |
+| Weaker faults 48-64 | 0.718 | 0.744 |
+| Faults of 2 nodes | 0.709 | 0.666 |
+
+Limitations: ACC does worse on faults of only 2 nodes. Growing a cluster of neighboring nodes is a known technique, not a new invention. Results on real sensor data are not yet available.
