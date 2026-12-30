@@ -19,4 +19,6 @@ jobs:
         run: python motor_example.py
       - name: Run Fault Detection Study
         run: python fault_detection_study.py
+      - name: Run Evidence Study
+        run: python evidence_study.py
         
