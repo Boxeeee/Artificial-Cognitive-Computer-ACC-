@@ -92,6 +92,57 @@ To run the full 4-regime stress and benchmark suite (Sparse, Noisy, Bursty, and 
 Run automated unit tests (`test_acc.py`):
 `python -m unittest test_acc.py`
 
+### Evidence study
+
+The data is synthetic. Cluster growing is a known technique, not a new invention.
+
+Run `evidence_study.py` to reproduce the study:
+`python evidence_study.py`
+
+```text
+
+=== Single snapshot ===
+Method             Prec  Recall     F1   std   Ops  params
+Local threshold   0.449   1.000  0.619 0.035   100  (55,)
+Neighbour rule    0.555   0.730  0.623 0.098   174  (50, 1)
+Two-path rule     0.616   1.000  0.759 0.060   146  (72, 50, 1)
+ACC cluster       0.668   1.000  0.798 0.057   146  (72, 50, 3)
+F1 of ACC cluster minus Two-path rule, same cases (mean, 95% interval):
+  grid   square  +0.041  [+0.032, +0.050]
+  grid   line    +0.045  [+0.036, +0.055]
+  grid   L       +0.051  [+0.042, +0.061]
+  grid   random  +0.056  [+0.044, +0.067]
+  sparse square  +0.031  [+0.024, +0.039]
+  sparse line    +0.030  [+0.023, +0.037]
+  sparse L       +0.036  [+0.028, +0.044]
+  sparse random  +0.020  [+0.013, +0.027]
+
+=== Five snapshots, 2-of-3 persistence filter ===
+Method             Prec  Recall     F1   std   Ops  params
+Local threshold   0.698   1.000  0.819 0.056   500  (55,)
+Neighbour rule    0.839   0.712  0.761 0.092   867  (50, 1)
+Two-path rule     0.888   1.000  0.938 0.047   727  (72, 50, 1)
+ACC cluster       0.921   1.000  0.957 0.041   727  (72, 50, 3)
+F1 of ACC cluster minus Two-path rule, same cases (mean, 95% interval):
+  grid   square  +0.021  [+0.015, +0.028]
+  grid   line    +0.027  [+0.021, +0.034]
+  grid   L       +0.024  [+0.017, +0.031]
+  grid   random  +0.020  [+0.014, +0.026]
+  sparse square  +0.012  [+0.007, +0.018]
+  sparse line    +0.016  [+0.010, +0.021]
+  sparse L       +0.016  [+0.011, +0.022]
+  sparse random  +0.012  [+0.008, +0.017]
+
+=== Stress test (F1) ===
+Condition              Two-path     ACC
+as tuned                  0.759   0.798
+warm glitches x2          0.663   0.730
+warm glitches x4          0.487   0.545
+weaker faults 48-64       0.718   0.744
+faults of 2 nodes         0.709   0.666
+
+```
+
 ### Benchmark scope and limitations
 
 Run `benchmark_suite.py` to generate `benchmark_results.json` and print the measurements produced by the current simulation. It compares ACC's event processing with a standard event-driven queue; it does not use a ground-truth fault dataset and does not measure fault-detection recall. These operation counts are software-model metrics, not hardware performance or energy measurements.
