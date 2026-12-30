@@ -92,17 +92,10 @@ To run the full 4-regime stress and benchmark suite (Sparse, Noisy, Bursty, and 
 Run automated unit tests (`test_acc.py`):
 `python -m unittest test_acc.py`
 
-### Verified Benchmark Results & Cost-Accuracy Tradeoff (10,000 Nodes, Seed=42)
+### Benchmark scope and limitations
 
-To establish architectural value beyond simple edge thresholding, ACC is evaluated against a **Local-Threshold-Only baseline** (identical threshold gate, zero neighbor propagation) on a ground-truth dataset containing **50 total faults** (20 isolated severe faults + 30 correlated regional faults):
+Run `benchmark_suite.py` to generate `benchmark_results.json` and print the measurements produced by the current simulation. It compares ACC's event processing with a standard event-driven queue; it does not use a ground-truth fault dataset and does not measure fault-detection recall. These operation counts are software-model metrics, not hardware performance or energy measurements.
 
-| Architecture | Logical Ops | Fault Detection Recall | Architectural Behavior |
-| :--- | :---: | :---: | :--- |
-| **Local-Threshold-Only Baseline** | 80 | **40.0%** (20 / 50) | Lowest op count, but blind to correlated multi-node regional faults. |
-| **ACC (DCR + CP + QRA Propagation)** | 830 – 3,310 | **Up to 100%** (Correlated) | Selective semantic propagation trades bounded local ops for contextual fault correlation. |
-
-*(Note: Full-network periodic polling requires 20,000+ ops per scan cycle. Logical operation counts represent algorithmic complexity and do not constitute direct electrical power measurements; see `ACC_Whitepaper_V2_0_Results.md` for calibrated physical energy breakdowns including static retention power.)*
-
-*(Note: Logical operation counts and active-node ratios represent software-level simulation metrics and do not constitute direct electrical power measurements, per Whitepaper Section 9.)*
+`pe_energy_estimator.py` is an assumption-based analytical model, not a calibrated measurement. Its constants are illustrative and have not been independently validated. See `ACC_Whitepaper_V2_0_Results.md` for the current script outputs and their limitations.
 
 

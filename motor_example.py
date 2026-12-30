@@ -82,3 +82,13 @@ class LatchedMotorSafetyFSM:
         if self.state == "WARNING":
             return self.state, "POLL_SECONDARY_SENSORS"
         return self.state, "NORMAL_RUN"
+
+
+if __name__ == "__main__":
+    motor = DCRMotorEntity("M1", ["S1", "S2"])
+    fsm = LatchedMotorSafetyFSM()
+
+    motor.add_observation("S1", 72.0, 0.95, 100.0, controller_now=100.0)
+    motor.add_observation("S2", 74.0, 0.93, 100.0, controller_now=100.0)
+    state, action = fsm.step(motor, controller_now=100.0)
+    print(f"Motor {motor.motor_id}: {state} - {action}")

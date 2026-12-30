@@ -2,6 +2,8 @@
 **Addressing Peer-Review Critiques on Formalism, Distributed Quiescence, Cycle Prevention & Five-Term Energy Accounting**  
 **Author:** BOX | **Contact:** Boxeee@proton.me | **License:** CC BY 4.0
 
+The equations below describe proposed target semantics. They are not all implemented by the software proof of concept; in particular, its credit accounting is centralized.
+
 ---
 
 ## 1. Formal Mathematical Definition of DCR
@@ -21,8 +23,8 @@ $$\text{Conflict}(o_{new}) = \mathbb{I}\Big( |v_{new} - v_{prev}| > \Delta_{max}
 
 ---
 
-## 2. QRA Operational Semantics, Cycle Prevention & Distributed Quiescence
-To address distributed systems critiques, QRA guarantees termination without central polling via three formal invariants:
+## 2. Proposed QRA Semantics, Cycle Prevention & Quiescence
+The target QRA design uses the following rules. The software proof of concept currently simulates propagation centrally and does not establish distributed termination without polling.
 
 ### A. Activation & Adaptive Threshold Equation
 For an event $k$ arriving at node $i$ with signal strength $\Phi_k \in [0,1]$:
@@ -36,11 +38,11 @@ $$\Phi^{(d+1)}_j = \Phi^{(d)}_i \cdot \gamma \cdot w_{ij}, \quad \gamma \in (0, 
 Combined with per-event epoch tokens $\tau_k$ (Visited Set / Bloom Filter at hardware level), any cycle $(i \to \dots \to i)$ is strictly suppressed because $\Phi^{(d+L)}_i < \Phi^{(d)}_i$ and duplicate epoch tokens $\tau_k$ are dropped in $O(1)$ time.
 
 ### C. Distributed Quiescence Detection (Credit-Recovery Protocol)
-An empty local event queue does **not** imply global quiescence in distributed execution. ACC uses a **Dijkstra-Scholten / Credit-Based Termination** invariant:
+An empty local event queue does **not** imply global quiescence in distributed execution. A distributed implementation would need a termination-detection protocol. The current benchmark instead maintains event credits in one central process and checks that returned credit sums to the initial credit; this is a centralized accounting check, not an implementation of Dijkstra-Scholten:
 * An initiating root event injects total credit $C_{total} = 1.0$.
 * Whenever an active node $i$ spawns $m$ neighbor activations, it splits its remaining credit $C_i$ equally among the $m$ messages ($C_{child} = C_i / m$).
-* When a node finishes local CP evaluation and generates no further messages, it returns its held credit $C_i$ to the root accumulator.
-* **Global Quiescence Invariant:** The distributed cognitive region is provably quiescent if and only if:
+* In the proposed protocol, a node finishing local evaluation with no further messages returns its held credit $C_i$ to the root accumulator.
+* **Target Global Quiescence Invariant:** In a correct distributed protocol, quiescence requires:
   $$\sum_{j \in \text{Returned}} C_j = C_{total} \quad \land \quad \forall i \in \mathcal{E}, \; \text{Queue}_i = \emptyset$$
 
 ---
@@ -59,7 +61,7 @@ An empty local event queue does **not** imply global quiescence in distributed e
 Per peer-review requirements, total energy over window $T$ across $N$ nodes is modeled as:
 $$E_{\text{total}} = E_{\text{compute}} + E_{\text{memory}} + E_{\text{communication}} + E_{\text{idle}} + E_{\text{control}}$$
 
-Where:
+Where (these are model assumptions, not calibrated device measurements):
 * $E_{\text{compute}} = N_{ops} \cdot e_{alu}$ (Active cognitive evaluation operations).
 * $E_{\text{memory}} = N_{read} \cdot e_{rd} + N_{write} \cdot e_{wr}$ (In-memory ReRAM vs. off-chip DRAM).
 * $E_{\text{communication}} = N_{hops} \cdot (e_{link} + e_{router})$ (On-chip event routing energy across propagation depth $d$).

@@ -2,8 +2,8 @@
 Artificial Cognitive Computer (ACC) - Fair Benchmark & Formal Verification Suite (V1.3)
 Addresses peer-review requirements:
 1. Fair Baseline: Compares ACC against a Standard Event-Driven Queue (not just Periodic Scan).
-2. Formal Math Alignment: Implements semantic relation weights (w_ij) and Credit-Based
-   Distributed Quiescence Detection (Dijkstra-Scholten invariant).
+2. Formal Math Alignment: Implements semantic relation weights (w_ij) and a centralized
+   credit-conservation check; this is not a distributed termination-detection protocol.
 3. Lossless History: Assigns unique sequence IDs so identical readings are never overwritten.
 Author: BOX
 """
@@ -57,11 +57,11 @@ class ACCBenchmarkEngine:
                 self.nodes[i].neighbors[nb] = round(random.uniform(0.70, 1.0), 2)
 
     def process_acc_batch(self, events):
-        """ACC (DCR + CP + QRA) with Credit-Based Quiescence Detection."""
+        """ACC PoC with centralized credit-conservation accounting."""
         total_ops = 0
         total_wakeups = 0
         conflicts_caught = 0
-        quiescence_verified_count = 0
+        credit_checks_passed = 0
 
         for ev in events:
             node_id = ev["node_id"]
@@ -73,7 +73,7 @@ class ACCBenchmarkEngine:
             score = (relevance * 0.5) + (urg * 0.3) + (conf * 0.2)
 
             if score < self.nodes[node_id].activation_threshold:
-                quiescence_verified_count += 1
+                credit_checks_passed += 1
                 continue
 
             # 2. Credit-Based Distributed Propagation (Initial credit = 1.0)
@@ -109,15 +109,15 @@ class ACCBenchmarkEngine:
                         visited.add(nb)
                         queue.append((nb, depth + 1, next_sig, child_credit))
 
-            # Verify Dijkstra-Scholten Quiescence Invariant (sum of returned credits == 1.0)
+            # Check that this centralized simulation returned the event's full credit.
             if abs(returned_credit - 1.0) < 1e-9:
-                quiescence_verified_count += 1
+                credit_checks_passed += 1
 
         return {
             "acc_ops": total_ops,
             "acc_wakeups": total_wakeups,
             "conflicts_caught": conflicts_caught,
-            "quiescence_verified": f"{quiescence_verified_count}/{len(events)}"
+            "credit_conservation_check": f"{credit_checks_passed}/{len(events)}"
         }
 
     def process_standard_event_driven(self, events):
@@ -159,7 +159,7 @@ if __name__ == "__main__":
     workloads = generate_workloads()
     report = {}
 
-    header = f"{'Workload':<20} | {'ACC Ops':<9} | {'Std EDQ Ops':<12} | {'Saved vs EDQ':<13} | {'Quiescence OK'}"
+    header = f"{'Workload':<20} | {'ACC Ops':<9} | {'Std EDQ Ops':<12} | {'Saved vs EDQ':<13} | {'Credit check'}"
     print(header)
     print("-" * len(header))
 
@@ -173,7 +173,7 @@ if __name__ == "__main__":
         saved_vs_edq = (1 - (acc_res["acc_ops"] / edq_res["edq_ops"])) * 100
         report[name] = {**acc_res, **edq_res, "saved_vs_edq_pct": round(saved_vs_edq, 2)}
 
-        print(f"{name:<20} | {acc_res['acc_ops']:<9} | {edq_res['edq_ops']:<12} | {saved_vs_edq:>11.2f}% | {acc_res['quiescence_verified']}")
+        print(f"{name:<20} | {acc_res['acc_ops']:<9} | {edq_res['edq_ops']:<12} | {saved_vs_edq:>11.2f}% | {acc_res['credit_conservation_check']}")
 
     with open("benchmark_results.json", "w") as f:
         json.dump(report, f, indent=4)
