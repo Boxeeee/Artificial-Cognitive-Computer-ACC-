@@ -7,6 +7,8 @@ module tb_qra_node_unit;
     logic ack_out;
     logic req_out;
     logic ack_in = 0;
+    logic [9:0] node_id = 0;
+    logic [9:0] node_id_out;
     logic [15:0] urgency_q8_8 = 0;
     logic [15:0] rho_local_q8_8 = 0;
     logic [15:0] event_score_q8_8 = 0;
@@ -101,6 +103,26 @@ module tb_qra_node_unit;
         #1;
         if (token_duplicate || !token_accepted) $fatal(1, "new epoch did not clear token history");
         transact(1);
+        event_valid = 0;
+
+        // A shared PE switches virtual-node context without carrying Bloom bits across nodes.
+        event_valid = 1;
+        event_epoch = 16'd8;
+        event_token = 32'h89ABCDEF;
+        node_id = 10'd17;
+        #1;
+        if (!token_accepted || token_duplicate)
+            $fatal(1, "first virtual-node context was not accepted");
+        transact(1);
+        if (node_id_out !== 10'd17)
+            $fatal(1, "forwarded node context did not match the selected virtual node");
+        node_id = 10'd18;
+        #1;
+        if (!token_accepted || token_duplicate)
+            $fatal(1, "Bloom history leaked between virtual-node contexts");
+        transact(1);
+        if (node_id_out !== 10'd18)
+            $fatal(1, "second virtual-node context was not forwarded");
         event_valid = 0;
 
         // Distribute 1.0 Q16.16 over three neighbors, conserving all low bits.

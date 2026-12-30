@@ -1,6 +1,8 @@
 import asyncio
 import random
+import tempfile
 import unittest
+from pathlib import Path
 from unittest.mock import patch
 from benchmark_suite import HardenedDCRNode, ACCBenchmarkEngine
 from distributed_quiescence_sim import simulate_quiescence
@@ -162,9 +164,12 @@ class TestACCInvariants(unittest.TestCase):
             self.assertEqual(results, run_nasa_cmapss_benchmark(use_download=False))
 
         self.assertEqual(results["metadata"]["dataset"], "FD001-shaped deterministic fallback")
+        self.assertEqual(results["metadata"]["source"], "SYNTHETIC_FD001_SHAPED")
+        self.assertEqual(results["metadata"]["injected_noise_bursts"], 216)
+        self.assertIn("Multivariate EWMA", results)
         acc = results["Proposed ACC (DCR + QRA + CP)"]
         self.assertGreater(results["metadata"]["injected_glitches"], 0)
-        for baseline in ("Std EDQ", "LIF-SNN"):
+        for baseline in ("Std EDQ", "LIF-SNN", "Multivariate EWMA"):
             self.assertGreater(acc["f1_pct"], results[baseline]["f1_pct"])
             self.assertLess(
                 acc["glitch_false_positive_rate_pct"],
@@ -172,6 +177,7 @@ class TestACCInvariants(unittest.TestCase):
             )
         self.assertGreater(acc["operation_reduction_vs_std_edq"], 0.0)
         self.assertGreater(acc["operation_reduction_vs_lif_snn"], 0.0)
+        self.assertGreater(acc["operation_reduction_vs_ewma"], 0.0)
         self.assertEqual(acc["provenance_conflict_quarantine"], "Yes")
 
         credit = asyncio.run(simulate_quiescence(node_count=32, seed=7))
@@ -180,6 +186,29 @@ class TestACCInvariants(unittest.TestCase):
         self.assertTrue(credit["queues_empty"])
         self.assertEqual(credit["deadlocks"], 0)
         self.assertEqual(credit["livelocks"], 0)
+
+    def test_14_nasa_cmapss_reads_local_train_test_and_rul_files(self):
+        with tempfile.TemporaryDirectory() as directory:
+            data_dir = Path(directory)
+            sensors = [str(value) for value in (518.67, 642, 1580, 1400, 14.62, 21.61,
+                554, 2388, 9060, 1.30, 47, 521, 2388, 8138, 8.42, 0.03, 392,
+                2388, 100, 39, 23.5)]
+
+            def write_cycles(filename, engine_ids, cycles):
+                with (data_dir / filename).open("w", encoding="utf-8") as output:
+                    for engine_id in engine_ids:
+                        for cycle in range(1, cycles + 1):
+                            output.write(
+                                " ".join(map(str, (engine_id, cycle, 0, 0, 0, *sensors))) + "\n"
+                            )
+
+            write_cycles("train_FD001.txt", (1, 2), 35)
+            write_cycles("test_FD001.txt", (1, 2), 5)
+            (data_dir / "RUL_FD001.txt").write_text("40\n50\n", encoding="utf-8")
+            results = run_nasa_cmapss_benchmark(data_dir=str(data_dir))
+
+        self.assertEqual(results["metadata"]["source"], "REAL_CMAPSS_FD001")
+        self.assertEqual(results["metadata"]["samples"], 80)
 
 if __name__ == "__main__":
     unittest.main(verbosity=2)

@@ -21,7 +21,7 @@ ACC organizes computation around four core dimensions supported by a cross-cutti
 1. **DCR (Dynamic Cognitive Representation):** Models entities, properties, typed relations, states, events, and contexts with dual-time auditing ($t_{valid}$ vs. $t_{record}$) and epistemic conflict quarantine.
 2. **CP (Cognitive Processing):** Enforces strict separation between *Inference*, independent *Evaluation*, *Decision*, and a policy-controlled *Execution Gate*.
 3. **QRA (Quiescent Reactive Architecture):** Maintains nodes in a default low-activity quiescent state, waking localized neighborhoods only when events exceed adaptive relevance thresholds ($\Theta_i(t)$) while bypassing damping for safety-critical alerts ($U_k \ge U_{crit}$).
-4. **PE (Physical Execution):** Research roadmap toward non-volatile, in-memory (ReRAM/MRAM), and asynchronous QDI hardware realizations, backed by synthesizable SystemVerilog RTL (`hardware/`).
+4. **PE (Physical Execution):** A time-multiplexed physical GALS processing element (PE) accepts a `node_id` context and serves up to $M = 2^{NODE\_ID\_WIDTH}$ virtual nodes (1,024 at the default width of 10). Node-local persistent state is held in an external/tile ReRAM, MRAM, or SRAM; the PE returns `node_id_out` with forwarded work so the tile can select that state. Sharing one PE amortizes its logic area and static leakage across those virtual nodes, at the cost of serializing their service.
 
 ---
 
@@ -45,17 +45,21 @@ ACC organizes computation around four core dimensions supported by a cross-cutti
 
 ### 4. Dense Topology & Hardware RTL Verification
 * **Small-World Containment (`dense_topology_study.py`, 5,000 nodes, $k=25$):** Adaptive damping limits moderate events to **1 node (0.02%)** while critical alerts wake **28 nodes (0.56%)**.
-* **GALS SystemVerilog RTL & Yosys Gate-Level Synthesis (`hardware/qra_node_unit.sv`):** Synthesizes to **7,780 logic cells**, **92 flip-flops**, and **0 memory blocks**. The node uses four-phase `req/ack` handshaking and idle clock gating; RTL behavior is verified with Icarus Verilog.
+* **GALS SystemVerilog RTL & Yosys Gate-Level Synthesis (`hardware/qra_node_unit.sv`):** The time-multiplexed PE carries a 10-bit virtual-node context, scopes its active epoch Bloom filter to that context, uses four-phase `req/ack` handshaking, and disables its clock while quiescent. Current Yosys generic synthesis reports **7,836 cells**, including **112 flip-flops** and **0 memory blocks**, for one physical PE. Dividing by $M=1{,}024$ gives **7.65 generic cells per virtual node** (including 0.11 PE flip-flops per node); this simple area amortization assumes node-local persistent state resides in external/tile memory, not duplicated in the PE.
+* **Hardware Verification & Physical Flow:** Icarus verifies node-context switching and GALS behavior; Yosys reports generic synthesis cells and flip-flops. `hardware/openroad/run_openroad.sh` runs the OpenROAD-flow-scripts `sky130hd` flow at a 10 ns target period and prints post-route area, WNS, estimated maximum frequency, and power when metrics are available. These are flow estimates, not fabricated-silicon measurements.
 
-### 5. FD001-Shaped Turbofan Telemetry vs. LIF-SNN Benchmark (`nasa_cmapss_benchmark.py`)
+### 5. FD001 Telemetry Anomaly-Detection Benchmark (`nasa_cmapss_benchmark.py`)
 
-Results on the deterministic FD001-shaped fallback dataset with **216 injected sensor glitches/spoofs**:
+Results on the deterministic synthetic FD001-shaped dataset with **216 injected sensor noise bursts**:
 
-| Architecture | F1-Score | FPR under 216 glitches | Operation reduction vs. Std EDQ | Operation reduction vs. LIF-SNN |
-| :--- | ---: | ---: | ---: | ---: |
-| Std EDQ | 57.63% | 52.31% | 0.00% | — |
-| LIF-SNN | 57.77% | 11.57% | — | 0.00% |
-| **Proposed ACC (DCR + QRA + CP)** | **91.41%** | **0.00%** | **25.36%** | **76.38%** |
+| Architecture | Precision | Recall | F1-Score | FPR on injected bursts | Ops saved vs. Std EDQ | Ops saved vs. LIF-SNN | Ops saved vs. EWMA |
+| :--- | ---: | ---: | ---: | ---: | ---: | ---: | ---: |
+| Std EDQ | 40.48% | 100.00% | 57.63% | 52.31% | 0.00% | -216.05% | -14.01% |
+| LIF-SNN | 41.05% | 97.45% | 57.77% | 11.57% | -216.05% | 0.00% | -260.34% |
+| Multivariate EWMA | 79.91% | 90.86% | 85.03% | 26.39% | 12.29% | 72.25% | 0.00% |
+| **Proposed ACC (DCR + QRA + CP)** | **86.19%** | **97.31%** | **91.41%** | **0.00%** | **25.36%** | **76.38%** | **14.90%** |
+
+Negative operation savings indicate that the architecture uses more operations than the comparison baseline. Use `--data-dir` for local raw `train_FD001.txt` (and optional `test_FD001.txt` plus `RUL_FD001.txt`) or `--download` to fetch/cache the official data; no option selects the deterministic synthetic fallback.
 
 ---
 
@@ -79,8 +83,10 @@ Results on the deterministic FD001-shaped fallback dataset with **216 injected s
     # 6. Compute five-term physical energy bounds
     python pe_energy_estimator.py
 
-    # 7. Run the FD001-shaped turbofan telemetry benchmark
+    # 7. Run deterministic synthetic data; use --data-dir or --download for real NASA FD001
     python nasa_cmapss_benchmark.py
+    python nasa_cmapss_benchmark.py --data-dir /path/to/CMAPSSData
+    python nasa_cmapss_benchmark.py --download
 
     # 8. Run RTL simulations (requires Icarus Verilog)
     iverilog -g2012 -s tb_qra_node_unit -o /tmp/qra_node_unit_tb hardware/qra_node_unit.sv hardware/tb_qra_node_unit.sv && vvp /tmp/qra_node_unit_tb
@@ -88,6 +94,9 @@ Results on the deterministic FD001-shaped fallback dataset with **216 injected s
 
     # 9. Synthesize the GALS QRA node unit (requires Yosys)
     yosys -p "read_verilog -sv hardware/qra_node_unit.sv; synth -top qra_node_unit; stat"
+
+    # 10. Run the optional SkyWater 130nm physical-design flow
+    hardware/openroad/run_openroad.sh
 
 ---
 
