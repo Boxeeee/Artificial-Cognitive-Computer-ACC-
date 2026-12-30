@@ -71,5 +71,54 @@ class TestACCInvariants(unittest.TestCase):
         res = engine.process_acc_batch(noise)
         self.assertEqual(res["acc_wakeups"], 0)
 
+    def test_06_lossless_event_log_includes_below_threshold_events(self):
+        engine = ACCBenchmarkEngine(num_nodes=10, degree=2)
+        critical = [
+            {"node_id": 3, "value": 100.0, "confidence": 0.95, "urgency": 1.0,
+             "event_time": 100.0 + i, "source": "S1"}
+            for i in range(10)
+        ]
+        engine.process_acc_batch(critical)
+        self.assertEqual(len(engine.nodes[3].event_log), 10)
+
+    def test_07_no_fresh_trusted_reading_enters_sensor_fault(self):
+        m = DCRMotorEntity("M_SENSOR", ["S1", "S2"])
+        fsm = LatchedMotorSafetyFSM()
+        state, action = fsm.step(m, controller_now=100.0)
+        self.assertEqual((state, action), ("SENSOR_FAULT", "RAISE_SENSOR_FAULT"))
+
+        m.add_observation("S1", 200.0, 0.95, 110.0, controller_now=110.0)
+        state, action = fsm.step(m, controller_now=110.0)
+        self.assertEqual(state, "WARNING")
+        state, action = fsm.step(m, controller_now=121.0)
+        self.assertEqual((state, action), ("SENSOR_FAULT", "RAISE_SENSOR_FAULT"))
+
+    def test_08_sensor_fault_recovers_from_two_fresh_trusted_sensors(self):
+        m = DCRMotorEntity("M_RECOVERY", ["S1", "S2"])
+        fsm = LatchedMotorSafetyFSM()
+        fsm.step(m, controller_now=100.0)
+        m.add_observation("S1", 49.0, 0.95, 101.0, controller_now=101.0)
+        m.add_observation("S2", 48.0, 0.95, 101.0, controller_now=101.0)
+        state, action = fsm.step(m, controller_now=101.0)
+        self.assertEqual((state, action), ("NORMAL", "NORMAL_RUN"))
+
+        state, _ = fsm.step(m, controller_now=130.0)
+        self.assertEqual(state, "SENSOR_FAULT")
+
+    def test_09_low_confidence_outlier_is_flagged_without_value_change(self):
+        node = HardenedDCRNode("outlier")
+        node.current_value = 30.0
+        flagged = node.ingest_event(90.0, "sensor", 100.0, 0.50)
+        self.assertTrue(flagged)
+        self.assertTrue(node.history[-1]["conflict_flagged"])
+        self.assertEqual(node.current_value, 30.0)
+
+    def test_10_late_older_event_does_not_overwrite_newer_value(self):
+        node = HardenedDCRNode("timed")
+        node.ingest_event(40.0, "sensor", 200.0, 0.95)
+        node.ingest_event(60.0, "sensor", 300.0, 0.95)
+        node.ingest_event(35.0, "sensor", 150.0, 0.95)
+        self.assertEqual(node.current_value, 60.0)
+
 if __name__ == "__main__":
     unittest.main(verbosity=2)
