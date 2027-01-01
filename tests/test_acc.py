@@ -13,6 +13,11 @@ from experiments.distributed_quiescence_sim import simulate_quiescence
 from src.motor_example import DCRMotorEntity, LatchedMotorSafetyFSM
 from benchmarks.real_world_telemetry_benchmark import run_benchmark
 from benchmarks.nasa_cmapss_benchmark import run_benchmark as run_nasa_cmapss_benchmark
+from benchmarks.nasa_cmapss_benchmark import (
+    _acc_predictions,
+    _confidence_filtered_rows,
+    _persistence_filter,
+)
 
 class TestACCInvariants(unittest.TestCase):
 
@@ -167,22 +172,34 @@ class TestACCInvariants(unittest.TestCase):
             results = run_nasa_cmapss_benchmark(use_download=False)
             self.assertEqual(results, run_nasa_cmapss_benchmark(use_download=False))
 
-        self.assertEqual(results["metadata"]["dataset"], "FD001-shaped deterministic fallback")
+        self.assertEqual(
+            results["metadata"]["dataset"],
+            "synthetic FD001-shaped deterministic fallback",
+        )
         self.assertEqual(results["metadata"]["source"], "SYNTHETIC_FD001_SHAPED")
         self.assertEqual(results["metadata"]["injected_noise_bursts"], 216)
         self.assertIn("Multivariate EWMA", results)
-        acc = results["Proposed ACC (DCR + QRA + CP)"]
+        self.assertEqual(
+            results["metadata"]["confidence_labels"],
+            "visible; shared confidence filter applied",
+        )
+        self.assertEqual(
+            results["confidence_hidden"]["metadata"]["confidence_labels"],
+            "hidden; no confidence filter applied",
+        )
         self.assertGreater(results["metadata"]["injected_glitches"], 0)
-        for baseline in ("Std EDQ", "LIF-SNN", "Multivariate EWMA"):
-            self.assertGreater(acc["f1_pct"], results[baseline]["f1_pct"])
-            self.assertLess(
-                acc["glitch_false_positive_rate_pct"],
-                results[baseline]["glitch_false_positive_rate_pct"],
-            )
-        self.assertGreater(acc["operation_reduction_vs_std_edq"], 0.0)
-        self.assertGreater(acc["operation_reduction_vs_lif_snn"], 0.0)
-        self.assertGreater(acc["operation_reduction_vs_ewma"], 0.0)
-        self.assertEqual(acc["provenance_conflict_quarantine"], "Yes")
+        for scenario in (results, results["confidence_hidden"]):
+            for name in ("Std EDQ", "LIF-SNN", "Multivariate EWMA",
+                         "Proposed ACC (DCR + QRA + CP)"):
+                self.assertGreater(scenario[name]["total_logical_synaptic_operations"], 0)
+                for metric in ("precision_pct", "recall_pct", "f1_pct",
+                               "glitch_false_positive_rate_pct"):
+                    self.assertGreaterEqual(scenario[name][metric], 0.0)
+                    self.assertLessEqual(scenario[name][metric], 100.0)
+        self.assertEqual(
+            results["Proposed ACC (DCR + QRA + CP)"]["provenance_conflict_quarantine"],
+            "Yes",
+        )
 
         credit = asyncio.run(simulate_quiescence(node_count=32, seed=7))
         self.assertEqual(credit["root_returned_credit"], 1.0)
@@ -213,6 +230,39 @@ class TestACCInvariants(unittest.TestCase):
 
         self.assertEqual(results["metadata"]["source"], "REAL_CMAPSS_FD001")
         self.assertEqual(results["metadata"]["samples"], 80)
+
+    def test_15_nasa_rejected_jump_updates_reference_and_recovers(self):
+        rows = []
+        scores = {}
+        for cycle, value in enumerate((642.0, 742.0, 742.0), 1):
+            sensors = [0.0] * 21
+            sensors[1] = value
+            rows.append({
+                "engine_id": 1,
+                "cycle": cycle,
+                "sensors": sensors,
+                "confidence": [1.0] * 21,
+            })
+            normalized = [None] * 21
+            for index in (1, 2, 6, 3, 10, 11, 14, 19, 20):
+                normalized[index] = 0.9
+            scores[(1, cycle)] = (normalized, [0.9, 0.9, 0.0])
+
+        candidates, _ = _acc_predictions(rows, scores)
+        self.assertEqual(candidates, [True, False, True])
+        self.assertEqual(_persistence_filter(rows, candidates), [False, False, True])
+
+    def test_16_nasa_confidence_filter_is_shared_or_hidden(self):
+        row = {
+            "sensors": [10.0, 20.0],
+            "confidence": [0.99, 0.25],
+        }
+        visible = _confidence_filtered_rows([row], confidence_visible=True)
+        hidden = _confidence_filtered_rows([row], confidence_visible=False)
+        self.assertEqual(visible[0]["sensors"], [10.0, None])
+        self.assertEqual(hidden[0]["sensors"], [10.0, 20.0])
+        self.assertNotIn("confidence", visible[0])
+        self.assertNotIn("confidence", hidden[0])
 
 if __name__ == "__main__":
     unittest.main(verbosity=2)

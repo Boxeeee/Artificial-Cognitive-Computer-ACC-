@@ -5,7 +5,8 @@
 """Reproducible NASA C-MAPSS FD001 telemetry benchmark.
 
 Use ``--data-dir`` for local raw files, ``--download`` to fetch/cache the
-official archive, or run without either option for deterministic synthetic data.
+official archive, or run without either option for deterministic synthetic
+FD001-shaped data.
 """
 
 import argparse
@@ -50,7 +51,7 @@ SENSOR_GROUPS = ((1, 2, 6), (3, 10, 11), (14, 19, 20))
 
 
 def _fallback_fd001(engine_count=24, seed=2026):
-    """Generate a deterministic, physical-unit FD001-shaped run-to-failure set."""
+    """Generate deterministic synthetic FD001-shaped run-to-failure data."""
     rng = random.Random(seed)
     rows = []
     effects = {index: (direction, magnitude) for index, direction, magnitude in DEGRADATION_CHANNELS}
@@ -152,7 +153,7 @@ def _download_fd001(cache_dir=DEFAULT_CACHE, timeout=30):
 def load_fd001(
     dataset_path=None, data_dir=None, use_download=False, engine_count=24, seed=2026
 ):
-    """Load labeled FD001 telemetry, otherwise use the deterministic fallback."""
+    """Load labeled FD001 telemetry, otherwise use synthetic FD001-shaped data."""
     requested_path = dataset_path or os.environ.get("NASA_CMAPSS_FD001")
     if requested_path:
         train_path = Path(requested_path)
@@ -164,7 +165,7 @@ def load_fd001(
         directory = DEFAULT_CACHE
         train_path = directory / "train_FD001.txt"
     else:
-        return _fallback_fd001(engine_count=engine_count, seed=seed), "FD001-shaped deterministic fallback"
+        return _fallback_fd001(engine_count=engine_count, seed=seed), "synthetic FD001-shaped deterministic fallback"
 
     if not train_path.is_file() and use_download:
         _download_fd001(directory)
@@ -332,7 +333,6 @@ def _ewma_predictions(rows, scores):
 def _acc_predictions(rows, scores):
     predictions = []
     previous_values = {}
-    recent_votes = {}
     operations = 0
     for row in rows:
         engine_id = row["engine_id"]
@@ -342,9 +342,9 @@ def _acc_predictions(rows, scores):
         for index in (channel[0] for channel in DEGRADATION_CHANNELS):
             value = row["sensors"][index]
             operations += 1  # ingest and provenance validation
-            if value is None or row["confidence"][index] < 0.5:
+            if value is None:
                 conflict = True
-                operations += 1  # quarantine untrusted/dropout input
+                operations += 1  # quarantine dropout input
                 continue
             key = (engine_id, index)
             old = previous_values.get(key)
@@ -352,9 +352,9 @@ def _acc_predictions(rows, scores):
             if old is not None and abs(value - old) > 8.0 * scale:
                 conflict = True
                 operations += 1  # dual-time jump conflict quarantine
-                continue
-            usable[index] = normalized[index]
             previous_values[key] = value
+            if old is None or abs(value - old) <= 8.0 * scale:
+                usable[index] = normalized[index]
 
         group_scores = []
         for indices in SENSOR_GROUPS:
@@ -365,12 +365,36 @@ def _acc_predictions(rows, scores):
         votes = sum(score >= threshold for score in group_scores)
         operations += len(group_scores) + 1  # adaptive threshold and vote
         candidate = votes >= 2 and not conflict
-        recent = recent_votes.setdefault(engine_id, [])
-        recent.append(candidate)
-        del recent[:-3]
-        operations += 1  # CP persistence window
-        predictions.append(sum(recent) >= 2)
+        predictions.append(candidate)
     return predictions, operations
+
+
+def _confidence_filtered_rows(rows, confidence_visible):
+    """Apply one shared confidence policy before any method sees the samples."""
+    filtered = []
+    for row in rows:
+        sample = dict(row)
+        sample["sensors"] = list(row["sensors"])
+        if confidence_visible:
+            sample["sensors"] = [
+                value if value is not None and row["confidence"][index] >= 0.5 else None
+                for index, value in enumerate(sample["sensors"])
+            ]
+        sample.pop("confidence", None)
+        filtered.append(sample)
+    return filtered
+
+
+def _persistence_filter(rows, predictions):
+    """Apply the same two-of-three, per-engine window to every method."""
+    votes = {}
+    filtered = []
+    for row, prediction in zip(rows, predictions):
+        recent = votes.setdefault(row["engine_id"], [])
+        recent.append(bool(prediction))
+        del recent[:-3]
+        filtered.append(sum(recent) >= 2)
+    return filtered
 
 
 def _metrics(rows, predictions):
@@ -400,7 +424,7 @@ def _metrics(rows, predictions):
 def run_benchmark(
     dataset_path=None, data_dir=None, use_download=False, engine_count=24, seed=2026
 ):
-    """Evaluate all architectures on the same ordered telemetry stream."""
+    """Evaluate all methods with shared filtering and persistence, with and without confidence."""
     rows, dataset_name = load_fd001(
         dataset_path=dataset_path,
         data_dir=data_dir,
@@ -409,73 +433,92 @@ def run_benchmark(
         seed=seed,
     )
     glitch_count = _inject_anomalies(rows)
-    scores = _sensor_scores(rows)
     evaluators = (
         ("Std EDQ", _edq_predictions, "No"),
         ("LIF-SNN", _lif_predictions, "No"),
         ("Multivariate EWMA", _ewma_predictions, "No"),
         ("Proposed ACC (DCR + QRA + CP)", _acc_predictions, "Yes"),
     )
-    results = {}
-    for name, evaluator, support in evaluators:
-        predictions, operations = evaluator(rows, scores)
-        results[name] = {
-            "total_logical_synaptic_operations": operations,
-            **_metrics(rows, predictions),
-            "provenance_conflict_quarantine": support,
-        }
+    def evaluate(confidence_visible):
+        scenario_rows = _confidence_filtered_rows(rows, confidence_visible)
+        scores = _sensor_scores(scenario_rows)
+        results = {}
+        for name, evaluator, support in evaluators:
+            raw_predictions, operations = evaluator(scenario_rows, scores)
+            predictions = _persistence_filter(scenario_rows, raw_predictions)
+            results[name] = {
+                "total_logical_synaptic_operations": operations,
+                **_metrics(scenario_rows, predictions),
+                "provenance_conflict_quarantine": support,
+            }
 
-    comparison_names = {
-        "Std EDQ": "std_edq",
-        "LIF-SNN": "lif_snn",
-        "Multivariate EWMA": "ewma",
-    }
-    for name in results:
-        operations = results[name]["total_logical_synaptic_operations"]
-        for baseline, comparison_key in comparison_names.items():
-            baseline_operations = results[baseline]["total_logical_synaptic_operations"]
-            results[name]["operation_reduction_vs_" + comparison_key] = (
-                100.0 * (baseline_operations - operations) / baseline_operations
-                if baseline_operations else 0.0
-            )
-    results["metadata"] = {
+        comparison_names = {
+            "Std EDQ": "std_edq",
+            "LIF-SNN": "lif_snn",
+            "Multivariate EWMA": "ewma",
+        }
+        for name in results:
+            operations = results[name]["total_logical_synaptic_operations"]
+            for baseline, comparison_key in comparison_names.items():
+                baseline_operations = results[baseline]["total_logical_synaptic_operations"]
+                results[name]["operation_reduction_vs_" + comparison_key] = (
+                    100.0 * (baseline_operations - operations) / baseline_operations
+                    if baseline_operations else 0.0
+                )
+        return results
+
+    metadata = {
         "dataset": dataset_name,
         "source": (
             "SYNTHETIC_FD001_SHAPED"
-            if dataset_name == "FD001-shaped deterministic fallback"
+            if dataset_name == "synthetic FD001-shaped deterministic fallback"
             else "REAL_CMAPSS_FD001"
         ),
         "samples": len(rows),
         "injected_glitches": glitch_count,
         "injected_noise_bursts": glitch_count,
+        "operation_accounting": "method-specific; shared filter/window work excluded",
     }
+    results = evaluate(confidence_visible=True)
+    results["metadata"] = metadata
+    results["confidence_hidden"] = {
+        **evaluate(confidence_visible=False),
+        "metadata": {
+            **metadata,
+            "confidence_labels": "hidden; no confidence filter applied",
+        },
+    }
+    results["metadata"]["confidence_labels"] = "visible; shared confidence filter applied"
     return results
 
 
 def print_report(results=None):
     results = results or run_benchmark()
-    print(
-        f"Dataset: {results['metadata']['source']} - {results['metadata']['dataset']} "
-        f"({results['metadata']['samples']} cycles)"
-    )
-    print()
-    print("| Architecture | Total Logical / Synaptic Ops | Reduction vs Std EDQ | Reduction vs LIF-SNN | Reduction vs EWMA | Precision | Recall | F1-Score | FPR under injected bursts | Provenance & conflict quarantine |")
-    print("| --- | ---: | ---: | ---: | ---: | ---: | ---: | ---: | ---: | :---: |")
-    for name in ("Std EDQ", "LIF-SNN", "Multivariate EWMA", "Proposed ACC (DCR + QRA + CP)"):
-        row = results[name]
-        reduction_edq = row.get("operation_reduction_vs_std_edq", 0.0)
-        reduction_lif = row.get("operation_reduction_vs_lif_snn", 0.0)
-        reduction_ewma = row.get("operation_reduction_vs_ewma", 0.0)
+    for label, scenario in (
+        ("Confidence labels visible (shared confidence filter)", results),
+        ("Confidence labels hidden (no confidence filter)", results["confidence_hidden"]),
+    ):
+        metadata = scenario["metadata"]
         print(
-            f"| {name} | {row['total_logical_synaptic_operations']} | "
-            f"{reduction_edq:.2f}% | {reduction_lif:.2f}% | {reduction_ewma:.2f}% | "
-            f"{row['precision_pct']:.2f}% | {row['recall_pct']:.2f}% | "
-            f"{row['f1_pct']:.2f}% | {row['glitch_false_positive_rate_pct']:.2f}% | "
-            f"{row['provenance_conflict_quarantine']} |"
+            f"\n{label}: {metadata['source']} - {metadata['dataset']} "
+            f"({metadata['samples']} cycles)"
         )
-    print(
-        f"\nInjected sensor noise bursts: {results['metadata']['injected_noise_bursts']}"
-    )
+        print(f"Operation accounting: {metadata['operation_accounting']}")
+        print("| Architecture | Total Logical / Synaptic Ops | Reduction vs Std EDQ | Reduction vs LIF-SNN | Reduction vs EWMA | Precision | Recall | F1-Score | FPR under injected bursts | Provenance & conflict quarantine |")
+        print("| --- | ---: | ---: | ---: | ---: | ---: | ---: | ---: | ---: | :---: |")
+        for name in ("Std EDQ", "LIF-SNN", "Multivariate EWMA", "Proposed ACC (DCR + QRA + CP)"):
+            row = scenario[name]
+            reduction_edq = row.get("operation_reduction_vs_std_edq", 0.0)
+            reduction_lif = row.get("operation_reduction_vs_lif_snn", 0.0)
+            reduction_ewma = row.get("operation_reduction_vs_ewma", 0.0)
+            print(
+                f"| {name} | {row['total_logical_synaptic_operations']} | "
+                f"{reduction_edq:.2f}% | {reduction_lif:.2f}% | {reduction_ewma:.2f}% | "
+                f"{row['precision_pct']:.2f}% | {row['recall_pct']:.2f}% | "
+                f"{row['f1_pct']:.2f}% | {row['glitch_false_positive_rate_pct']:.2f}% | "
+                f"{row['provenance_conflict_quarantine']} |"
+            )
+        print(f"Injected sensor noise bursts: {metadata['injected_noise_bursts']}")
 
 
 def main():

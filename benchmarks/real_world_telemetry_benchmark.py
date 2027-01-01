@@ -2,7 +2,7 @@
 # ORCID: https://orcid.org/0009-0004-8118-3626
 # SPDX-License-Identifier: Apache-2.0
 
-"""Reproducible synthetic industrial telemetry benchmark for ACC and baselines."""
+"""Synthetic industrial telemetry benchmark; every method receives the same samples."""
 
 import math
 import random
@@ -127,7 +127,7 @@ def _polling_predictions(samples):
     for sample in samples:
         if sample["step"] % POLL_INTERVAL == 0:
             values = sample["values"]
-            ops += 9  # four sensor polls, comparisons, and one decision
+            ops += 9  # four reads, threshold checks, and one aggregate decision
             last_alarm = _raw_alarm(values)
         predictions.append(last_alarm)
     return predictions, ops
@@ -146,11 +146,11 @@ def _event_queue_predictions(samples):
             ops += 1
             if value is not None and (old is None or abs(value - old) >= 0.025):
                 changed = True
-                ops += 2  # enqueue and dequeue
+                ops += 2  # enqueue and dequeue for each changed channel
             if value is not None:
                 last_values[sensor] = value
         if changed:
-            ops += 4  # event classification, with no conflict quarantine
+            ops += 4  # classification and queue-side event handling
             alarm = _raw_alarm(values)
         predictions.append(alarm)
     return predictions, ops
@@ -188,7 +188,8 @@ def print_report(results=None):
         f"{'Precision %':>12} {'False Positive %':>18} "
         f"{'Reduction vs Polling':>22} {'Reduction vs EDQ':>18}"
     )
-    print("=== Industrial Turbofan / Bearing Fault Detection (5,000 time steps) ===")
+    print("=== SYNTHETIC Industrial Turbofan / Bearing Fault Detection (5,000 time steps) ===")
+    print("All methods receive the same generated sensor values and fault labels.")
     print(header)
     print("-" * len(header))
     for name, row in results.items():
@@ -200,6 +201,13 @@ def print_report(results=None):
             f"{row['false_positive_alert_rate_pct']:>17.2f}% "
             f"{reduction_polling:>21.2f}% {reduction_edq:>17.2f}%"
         )
+    print(
+        "Logical-operation accounting only: Std EDQ can cost more than polling "
+        "because each changed channel incurs change detection plus queue "
+        "enqueue/dequeue and event classification; polling counts a fixed "
+        "aggregate read/check/decision per sample. These operation weights are "
+        "model assumptions, not measured hardware costs."
+    )
 
 
 if __name__ == "__main__":

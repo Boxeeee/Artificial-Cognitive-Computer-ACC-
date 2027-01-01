@@ -40,51 +40,88 @@ ACC organizes computation around four core dimensions supported by a cross-cutti
 
 ---
 
-## Reproducible Benchmark Highlights (Version 3.0)
+## Reproducible Benchmark Results
 
-### 1. Logical Operation Savings (`benchmarks/benchmark_suite.py`, 10,000 nodes vs. Std EDQ)
+These are synthetic software-model results, not field measurements or
+hardware-energy estimates. The default C-MAPSS data is labeled **synthetic
+FD001-shaped**. Shared preprocessing applies the confidence filter to every
+method, and all methods receive the same two-of-three temporal decision
+window. The benchmark also reports a separate run with confidence labels
+hidden from every method.
 
-| Workload Pattern | Injected Events | ACC Logical Ops | Std EDQ Ops | Operation Reduction |
-| :--- | ---: | ---: | ---: | ---: |
-| **1. Sparse** | 20 | 374 | 760 | **50.79%** |
-| **2. Noisy** | 500 | 500 | 19,000 | **97.37%** |
-| **3. Bursty** | 300 | 5,952 | 11,400 | **47.79%** |
-| **4. Adversarial** | 50 | 150 | 1,900 | **92.11%** |
+### Synthetic industrial telemetry
 
-### 2. Paired Multi-Sensor Fault Detection (`experiments/evidence_study.py`)
-* **Single Snapshot:** ACC Cluster achieves **F1 = 0.798** (Precision = 0.668, Recall = 1.000), outperforming Two-Path (0.759) and Local Threshold (0.619).
-* **5-Snapshot (2-of-3 Persistence Filter):** ACC Cluster achieves **F1 = 0.957** (Precision = 0.921, Recall = 1.000), with paired 95% confidence interval gains of **+0.012 to +0.027** over Two-Path.
+All methods receive the same generated sensor values and fault labels. The
+logical-operation model counts each method's declared work; it is not a
+hardware instruction or energy measurement.
 
-### 3. Asynchronous Distributed Quiescence (`experiments/distributed_quiescence_sim.py`)
-* **1,000 Cyclic Nodes / 2,003 Messages:** Verified exact credit conservation (`1.0`), empty queues across all actors, **0 deadlocks/livelocks**, and **0.0188 ms** mean message latency.
+| Method | Logical operations | Recall | Precision | False-positive rate |
+|---|---:|---:|---:|---:|
+| ACC | 31,502 | 99.72% | 94.23% | 2.39% |
+| Periodic polling | 45,000 | 99.93% | 89.90% | 4.40% |
+| Std EDQ | 75,510 | 99.93% | 89.90% | 4.40% |
 
-### 4. Dense Topology & Hardware RTL Verification
-* **Small-World Containment (`experiments/dense_topology_study.py`, 5,000 nodes, $k=25$):** Adaptive damping limits moderate events to **1 node (0.02%)** while critical alerts wake **28 nodes (0.56%)**.
-* **Hierarchical Routing (5,000-node mesh, 512-packet burst):** The deterministic routing model compares adaptive flat XY/YX routes with an 8×8 cluster mesh and four independently arbitrated lanes. Flat routing measured **15.40 mean / 114 worst-case hops**, **4.10%** link collisions, and peak lane load 3. Hierarchical routing measured **7.21 mean / 23 worst-case hops**, **0.16%** collisions, and peak lane load 2; its conservative configured bound is **44 hops**. Collision improvements assume four lanes and load-aware route selection, so they are not a like-for-like single-wire comparison. Run `python -m experiments.dense_topology_study --nodes 5000 --events 128 --fanout 4`; the study requires at least 1,000 nodes.
-* **GALS SystemVerilog RTL & Yosys Gate-Level Synthesis (`hardware/qra_node_unit.sv`):** The time-multiplexed PE carries a 10-bit virtual-node context, scopes its active epoch Bloom filter to that context, uses four-phase `req/ack` handshaking, and disables its clock while quiescent. The separately reported Yosys generic synthesis of one physical PE is **7,836 cells**, including **112 flip-flops** and **0 memory blocks**. Dividing by $M=1{,}024$ gives **7.65 generic cells per virtual node** (including 0.11 PE flip-flops per node); this simple area amortization assumes node-local persistent state resides in external/tile memory, not duplicated in the PE. The FPGA PPA summary below is a different, four-node LUT-mapped array flow.
-* **Hardware Verification & Physical Flow:** Icarus verifies node-context switching and GALS behavior; Yosys reports generic synthesis cells and flip-flops. `hardware/openroad/run_openroad.sh` runs the OpenROAD-flow-scripts `sky130hd` flow at a 10 ns target period and prints post-route area, WNS, estimated maximum frequency, and power when metrics are available. These are flow estimates, not fabricated-silicon measurements.
+ACC uses fewer modeled operations but has lower recall than both polling and
+Std EDQ in this run. Std EDQ's accounting is higher than polling because each
+changed channel incurs change detection, queue enqueue/dequeue, and event
+classification; polling counts a fixed aggregate read/check/decision.
 
-### 5. Illustrative Competitor Comparison (`benchmarks/competitor_benchmark.py`)
+### NASA C-MAPSS synthetic FD001-shaped benchmark
 
-The reproducible model compares a periodic ARM Cortex-M4 MCU and event-triggered accelerator with Loihi-class and TrueNorth-class spiking neural network (SNN) models and the ACC event tile. It explicitly reports modeled energy per cognitive/synaptic event (pJ/event) and event latency for a sparse 1,000-event/s telemetry workload. The CPU/MCU latency includes the modeled 1 ms polling interval; event-driven latency includes wake-up and per-event service time.
+The original comparison gave ACC confidence labels and temporal persistence
+that baselines did not receive. The corrected report applies the same
+confidence filtering and two-of-three persistence to every method. Values
+below were printed by `python -m benchmarks.nasa_cmapss_benchmark`.
+Operation totals include method-specific work only; shared filtering and
+persistence overhead is excluded equally for all methods.
 
-Run `python -m benchmarks.competitor_benchmark` to print the technology-normalized comparison. These architecture-level inputs and outputs are illustrative assumptions, not measured competitor silicon results; queueing, memory, sensor I/O, and shared-system costs are excluded.
+**Confidence labels visible (shared filter):**
 
-### 6. Multimodal Cognitive Fusion (`benchmarks/cognitive_fusion_benchmark.py`)
-* On **2,000 deterministic synthetic samples** with noisy 12-bin acoustic and vibration streams (Gaussian σ=0.9), an event threshold followed by temporal nearest-template fusion reached **83.9% acoustic-only**, **83.2% vibration-only**, and **92.4% fused** accuracy. This software pattern-recognition task requires no hardware redesign and is a synthetic benchmark, not a real sensor dataset.
+| Method | Logical operations | Precision | Recall | F1 | Glitch FPR |
+|---|---:|---:|---:|---:|---:|
+| Std EDQ | 99,536 | 44.85% | 100.00% | 61.92% | 1.39% |
+| LIF-SNN | 315,181 | 38.50% | 93.41% | 54.53% | 5.09% |
+| Multivariate EWMA | 87,637 | 73.18% | 89.11% | 80.36% | 55.56% |
+| ACC | 70,088 | 86.19% | 97.31% | 91.41% | 0.00% |
 
-### 7. FD001 Telemetry Anomaly-Detection Benchmark (`benchmarks/nasa_cmapss_benchmark.py`)
+**Confidence labels hidden (no confidence filter):**
 
-Results on the deterministic synthetic FD001-shaped dataset with **216 injected sensor noise bursts**:
+| Method | Logical operations | Precision | Recall | F1 | Glitch FPR |
+|---|---:|---:|---:|---:|---:|
+| Std EDQ | 99,750 | 42.34% | 100.00% | 59.50% | 34.72% |
+| LIF-SNN | 315,260 | 38.87% | 97.45% | 55.58% | 5.09% |
+| Multivariate EWMA | 87,490 | 86.55% | 89.11% | 87.81% | 0.00% |
+| ACC | 70,021 | 86.19% | 97.31% | 91.41% | 0.00% |
 
-| Architecture | Precision | Recall | F1-Score | FPR on injected bursts | Ops saved vs. Std EDQ | Ops saved vs. LIF-SNN | Ops saved vs. EWMA |
-| :--- | ---: | ---: | ---: | ---: | ---: | ---: | ---: |
-| Std EDQ | 40.48% | 100.00% | 57.63% | 52.31% | 0.00% | -216.05% | -14.01% |
-| LIF-SNN | 41.05% | 97.45% | 57.77% | 11.57% | -216.05% | 0.00% | -260.34% |
-| Multivariate EWMA | 79.91% | 90.86% | 85.03% | 26.39% | 12.29% | 72.25% | 0.00% |
-| **Proposed ACC (DCR + QRA + CP)** | **86.19%** | **97.31%** | **91.41%** | **0.00%** | **25.36%** | **76.38%** | **14.90%** |
+These numbers describe only the deterministic synthetic data and the stated
+operation model. ACC recall is below Std EDQ in both confidence scenarios and
+below LIF-SNN when confidence labels are hidden; hidden-label ACC precision is
+also below EWMA. They do not establish performance on field telemetry.
 
-Negative operation savings indicate that the architecture uses more operations than the comparison baseline. Use `--data-dir` for local raw `train_FD001.txt` (and optional `test_FD001.txt` plus `RUL_FD001.txt`) or `--download` to fetch/cache the official data; no option selects the deterministic synthetic fallback.
+### Observed losses in other synthetic studies
+
+The executed fault-detection study reports ACC propagation F1 **0.552** versus
+the neighbor rule's **0.617**, with mean logical operations **313.3** versus
+**154.9**. The evidence-study stress test reports ACC cluster F1 **0.666**
+versus Two-path **0.709** for its 2-node fault condition. These losing conditions
+are retained rather than tuned away.
+
+### Real telemetry study status
+
+`experiments/real_data_study.py` is configured for the Intel Berkeley Lab
+dataset (`data.txt.gz` and sensor locations). Its authors are credited by the
+dataset project; author names and the primary source page still need
+verification. No results are reported: this environment could not resolve
+`db.csail.mit.edu`, so the raw dataset could not be downloaded. The script does
+not substitute synthetic data. Run it with `--data-dir` pointing to both raw
+files when they are available.
+
+### Architecture assumptions
+
+`benchmarks/competitor_benchmark.py` reports an illustrative scenario model
+whose inputs are assumptions. No scenario represents or predicts the
+performance of a named commercial processor, and no claim of beating real
+silicon is made.
 
 ---
 
@@ -114,6 +151,7 @@ python -m benchmarks.benchmark_suite
 python -m experiments.evidence_study
 python -m experiments.distributed_quiescence_sim
 python -m experiments.dense_topology_study
+python -m experiments.real_data_study
 python -m benchmarks.competitor_benchmark
 python -m benchmarks.cognitive_fusion_benchmark
 python -m src.pe_energy_estimator
@@ -125,17 +163,16 @@ Synthesis and physical-design scripts export summaries under [`hardware/reports/
 
 | Flow / target | Area / Utilization | Max Frequency | Estimated Power | Report |
 |---|---:|---:|---:|---|
-| FPGA / Xilinx-7 | 1,757 LUTs / 1,578 FFs; 27 logic levels; 5.40 ns proxy | 185.19 MHz (proxy) | Not estimated | [`yosys_utilization.rpt`](./hardware/reports/yosys_utilization.rpt) |
+| FPGA / Xilinx-7 | 1,757 LUTs / 1,578 FFs; 27 logic levels; 5.40 ns timing proxy | Not estimated | Not estimated | [`yosys_utilization.rpt`](./hardware/reports/yosys_utilization.rpt) |
 | ASIC / sky130hd | Pending OpenROAD run (sky130hd) | Pending OpenROAD run (sky130hd) | Pending OpenROAD run (sky130hd) | [`openroad_ppa_summary.txt`](./hardware/reports/openroad_ppa_summary.txt) |
 
 The four-node FPGA synthesis uses the deterministic **32-cycle iterative
 restoring divider** for fixed-point credit splitting and reports 1,757 LUTs,
-1,578 flip-flops, and a 27-level pre-LUT-map logic-depth proxy (about 5.40 ns,
-or 185.19 MHz at the configured 0.20 ns/level assumption). The proxy is within
-the 10 ns / 100 MHz target; it is not placement or routing static timing
-analysis, so device implementation/STA is still required to establish actual
-timing closure. OpenROAD results are tool estimates, not fabricated-silicon
-measurements. See
+1,578 flip-flops, and a 27-level pre-LUT-map logic-depth proxy (5.40 ns at the
+configured 0.20 ns/level assumption). These are copied from the
+checked-in Yosys utilization report. Timing is a proxy, not placement or
+routing static timing analysis; it does not establish timing closure. OpenROAD
+results are tool estimates, not fabricated-silicon measurements. See
 [`hardware/reports/README.md`](./hardware/reports/README.md) for units and
 interpretation guidance.
 
@@ -154,7 +191,10 @@ hardware/openroad/run_openroad.sh
 
 `hardware/fpga/acc_fpga.xdc` sets a 10 ns (100 MHz) clock and generic I/O timing budgets for Artix-7/Zynq-7000. Board-specific package pins and I/O standards must be supplied by the target board project. The synthesis script reports mapped LUT and flip-flop counts and Yosys combinational logic depth; its critical-path nanosecond value is only a configurable LUT-delay proxy (`LUT_DELAY_NS`, default 0.20 ns/level), not placement/routing static timing analysis.
 
-With Yosys 0.33, the optimized default four-node array maps to **1,757 LUTs / 1,578 flip-flops** with **27 pre-LUT-map logic levels** (about **5.40 ns / 185.19 MHz proxy**) using the **32-cycle iterative restoring divider**. The logic-depth proxy is within the 10 ns target; FPGA deployment still requires device-specific implementation/STA to establish actual timing closure.
+The checked-in utilization report records **1,757 LUTs / 1,578 flip-flops**
+with **27 pre-LUT-map logic levels** (about **5.40 ns proxy**) for the default
+four-node array. FPGA deployment still requires device-specific
+implementation/STA to establish actual timing closure.
 
 ---
 
@@ -163,3 +203,5 @@ With Yosys 0.33, the optimized default four-node array maps to **1,757 LUTs / 1,
 If you reference this work, please use the metadata in [`CITATION.cff`](./CITATION.cff) or cite:
 
 > BOX. (2026). *Artificial Cognitive Computer (ACC): An Event-Driven, Context-Aware Cognitive Computing Architecture (Version 3.3.0)*. Open-Source Research Proposal.
+
+Project DOI: <https://doi.org/10.5281/zenodo.25765793>.
