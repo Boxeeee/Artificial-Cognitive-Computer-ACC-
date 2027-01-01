@@ -47,4 +47,81 @@ jobs:
         run: python -m experiments.fault_detection_study
       - name: Run Evidence Study
         run: python -m experiments.evidence_study
-        
+
+  formal:
+    name: Bounded Formal Verification (BMC depth 60)
+    runs-on: ubuntu-24.04
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@v4
+      - name: Install pinned formal verification tools
+        env:
+          YOSYS_VERSION: 0.33-5build2
+          SBY_VERSION: yosys-0.42
+          SBY_COMMIT: 641d5d55fa7083fdb742a67943bdb35bfb4d78ae
+        run: |
+          set -euo pipefail
+          sudo apt-get update
+          sudo apt-get install --no-install-recommends -y \
+            "yosys=${YOSYS_VERSION}" git make unzip
+
+          git clone --quiet https://github.com/YosysHQ/sby.git "$RUNNER_TEMP/sby-src"
+          git -C "$RUNNER_TEMP/sby-src" checkout --quiet --detach "$SBY_COMMIT"
+          make -s -C "$RUNNER_TEMP/sby-src" install PREFIX="$RUNNER_TEMP/sby"
+
+          curl --fail --location --silent --show-error \
+            https://github.com/cvc5/cvc5/releases/download/cvc5-1.5.0/cvc5-Linux-x86_64-static.zip \
+            --output "$RUNNER_TEMP/cvc5.zip"
+          echo "1627d6a1debbb64d1f7ae3659233d8e14e1ac53db22c1f4e5663da8972ddd6a6  $RUNNER_TEMP/cvc5.zip" \
+            | sha256sum --check
+          unzip -q "$RUNNER_TEMP/cvc5.zip" -d "$RUNNER_TEMP"
+          mkdir -p "$RUNNER_TEMP/formal-bin"
+          ln -s "$RUNNER_TEMP/cvc5-Linux-x86_64-static/bin/cvc5" "$RUNNER_TEMP/formal-bin/cvc5"
+          ln -s cvc5 "$RUNNER_TEMP/formal-bin/cvc4"
+
+          echo "$RUNNER_TEMP/sby/bin" >> "$GITHUB_PATH"
+          echo "$RUNNER_TEMP/formal-bin" >> "$GITHUB_PATH"
+          echo "Yosys: $(yosys -V)"
+          echo "SymbiYosys: ${SBY_VERSION} (commit $(git -C "$RUNNER_TEMP/sby-src" rev-parse HEAD))"
+          echo "CVC5: $("$RUNNER_TEMP/formal-bin/cvc5" --version | head -n 1)"
+      - name: Run all 11 bounded formal tasks (depth 60)
+        env:
+          TMPDIR: ${{ runner.temp }}
+        run: |
+          set -euo pipefail
+          started_at=$(date +%s)
+          set +e
+          hardware/formal/run_formal.sh 2>&1 | tee "$RUNNER_TEMP/formal.log"
+          formal_status=${PIPESTATUS[0]}
+          set -e
+          elapsed_seconds=$(( $(date +%s) - started_at ))
+          echo "Formal verification execution duration: ${elapsed_seconds}s"
+          if [ "$formal_status" -ne 0 ]; then
+            exit "$formal_status"
+          fi
+
+          for task in \
+            p1_reset p2_duplicate p3_divider p4_credit_handshake p5_four_phase \
+            p6_ack_out p7_conservation_n1 p7_conservation_n3 \
+            p7_conservation_n7 p7_conservation_n255 p8_quiescence; do
+            status_file="$TMPDIR/acc-qra-node-formal_${task}/status"
+            if [ ! -f "$status_file" ]; then
+              echo "error: formal task $task did not produce a status file" >&2
+              exit 1
+            fi
+            task_status=$(awk '{print $1}' "$status_file")
+            if [ "$task_status" != PASS ]; then
+              echo "error: formal task $task did not pass (status: $(cat "$status_file"))" >&2
+              exit 1
+            fi
+          done
+          echo "All 11 bounded formal tasks passed at depth 60."
+      - name: Upload formal logs and traces
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: formal-verification-results
+          path: |
+            ${{ runner.temp }}/formal.log
+            ${{ runner.temp }}/acc-qra-node-formal_*
+          if-no-files-found: warn
