@@ -214,4 +214,146 @@ module qra_node_unit #(
             endcase
         end
     end
+
+`ifdef FORMAL
+    logic [1:0] formal_reset_cycles = '0;
+    logic formal_token_seen = 1'b0;
+    logic formal_divider_tracking = 1'b0;
+    logic [5:0] formal_divider_cycles = '0;
+    logic [31:0] formal_tracked_credit = '0;
+    logic [7:0] formal_tracked_divisor = '0;
+    logic [7:0] formal_tracked_index = '0;
+    logic [39:0] formal_conservation_sum;
+    integer formal_share_bit;
+
+    always_comb begin
+        formal_conservation_sum = '0;
+        for (formal_share_bit = 0; formal_share_bit < 8;
+             formal_share_bit = formal_share_bit + 1)
+            if (formal_tracked_divisor[formal_share_bit])
+                formal_conservation_sum = formal_conservation_sum +
+                    ({8'b0, divider_quotient} << formal_share_bit);
+    end
+
+    always @(posedge clk) begin
+        if (formal_reset_cycles < 2) begin
+            assume (!rst_n);
+            formal_reset_cycles <= formal_reset_cycles + 1'b1;
+        end else begin
+            assume (rst_n);
+        end
+
+`ifdef FORMAL_RESET
+        if (formal_reset_cycles == 1) begin
+            assert (is_quiescent);
+            assert (!req_out);
+            assert (!ack_out);
+            assert (!credit_valid);
+        end
+`endif
+
+        if (!rst_n) begin
+            formal_token_seen <= 1'b0;
+            formal_divider_tracking <= 1'b0;
+            formal_divider_cycles <= '0;
+        end else if (formal_reset_cycles >= 2) begin
+            if (req_in_sync && !ack_out)
+                assume (req_in);
+
+`ifdef FORMAL_CREDIT
+            assume (split_valid);
+            assume (neighbor_count != 0);
+            assume (neighbor_index < neighbor_count);
+`endif
+`ifdef FORMAL_FOUR_PHASE
+            assume (req_in == !ack_out);
+            assume (ack_in == req_out);
+`endif
+`ifdef FORMAL_ACK_OUT
+            assume (req_in == !ack_out);
+            assume (!ack_in);
+`endif
+`ifdef FORMAL_QUIESCENCE
+            assume (req_in == !ack_out);
+            assume (!ack_in);
+`endif
+
+`ifdef FORMAL_DUPLICATE
+            if (handshake_state == EVALUATE_EVENT &&
+                event_valid && token_accepted)
+                formal_token_seen <= 1'b1;
+            if (formal_token_seen)
+                assert (token_duplicate && !token_accepted);
+`endif
+
+            if (handshake_state == EVALUATE_EVENT &&
+                split_valid && neighbor_count != 0 &&
+                neighbor_index < neighbor_count) begin
+                formal_divider_tracking <= 1'b1;
+                formal_divider_cycles <= '0;
+                formal_tracked_credit <= credit_in_q16_16;
+                formal_tracked_divisor <= neighbor_count;
+                formal_tracked_index <= neighbor_index;
+            end else if (formal_divider_tracking &&
+                         handshake_state == WAIT_CREDIT_DIVIDE) begin
+`ifdef FORMAL_DIVIDER
+                assert (!credit_valid);
+                assert (!req_out);
+`endif
+                formal_divider_cycles <= formal_divider_cycles + 1'b1;
+`ifdef FORMAL_DIVIDER
+                assert (formal_divider_cycles < 32);
+                if (formal_divider_cycles == 31)
+                    assert (divider_iteration == 31);
+`endif
+            end else if (formal_divider_tracking) begin
+`ifdef FORMAL_DIVIDER
+                assert (formal_divider_cycles == 32);
+`endif
+                formal_divider_tracking <= 1'b0;
+            end
+
+`ifdef FORMAL_CREDIT_HANDSHAKE
+            if (formal_divider_tracking &&
+                handshake_state == WAIT_ACK_HIGH)
+                assert (credit_valid && req_out);
+`endif
+
+`ifdef FORMAL_FOUR_PHASE
+            if (handshake_state == WAIT_ACK_LOW)
+                assert (!req_out && !ack_out);
+            if ($past(handshake_state == WAIT_ACK_HIGH && ack_in_sync))
+                assert (handshake_state == WAIT_ACK_LOW && !req_out);
+            if (ack_out && !$past(ack_out))
+                assert (!$past(req_out));
+`endif
+
+`ifdef FORMAL_ACK_OUT
+            if (ack_out && !$past(ack_out))
+                assert ($past(req_in_sync));
+            if ($past(ack_out) && !ack_out)
+                assert (!$past(req_in_sync));
+            if ($past(handshake_state == WAIT_REQ_LOW && !req_in_sync))
+                assert (!ack_out);
+`endif
+
+`ifdef FORMAL_CREDIT
+            if (credit_valid) begin
+                assert (formal_tracked_divisor != 0);
+                assert (divider_remainder < formal_tracked_divisor);
+                assert (formal_conservation_sum +
+                        {32'b0, divider_remainder} ==
+                        {8'b0, formal_tracked_credit});
+                assert (credit_out_q16_16 == divider_quotient +
+                        (formal_tracked_index < divider_remainder));
+            end
+`endif
+
+`ifdef FORMAL_QUIESCENCE
+            if ($past(handshake_state == WAIT_REQ_LOW && !req_in_sync))
+                assert (is_quiescent && !ack_out && !req_out);
+`endif
+        end
+    end
+`endif
 endmodule

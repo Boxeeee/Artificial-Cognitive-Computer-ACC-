@@ -1,0 +1,47 @@
+[options]
+mode bmc
+depth 60
+
+[tasks]
+p1_reset
+p2_duplicate
+p3_divider
+p4_credit_handshake
+p5_four_phase
+p6_ack_out
+p7_conservation_n1
+p7_conservation_n3
+p7_conservation_n7
+p7_conservation_n255
+p8_quiescence
+
+[engines]
+smtbmc --nopresat cvc4
+
+[script]
+p1_reset: read -formal -D FORMAL_RESET -sv qra_node_unit.sv qra_node_unit_formal.sv
+p1_reset: prep -top qra_node_unit_formal -flatten
+p2_duplicate: read -formal -D FORMAL_DUPLICATE -sv qra_node_unit.sv qra_node_unit_formal.sv
+p2_duplicate: prep -top qra_node_unit_formal -flatten
+p3_divider: read -formal -D FORMAL_DIVIDER -sv qra_node_unit.sv qra_node_unit_formal.sv
+p3_divider: prep -top qra_node_unit_formal -flatten
+p4_credit_handshake: read -formal -D FORMAL_CREDIT_HANDSHAKE -sv qra_node_unit.sv qra_node_unit_formal.sv
+p4_credit_handshake: prep -top qra_node_unit_formal -flatten
+p5_four_phase: read -formal -D FORMAL_FOUR_PHASE -sv qra_node_unit.sv qra_node_unit_formal.sv
+p5_four_phase: prep -top qra_node_unit_formal -flatten
+p6_ack_out: read -formal -D FORMAL_ACK_OUT -sv qra_node_unit.sv qra_node_unit_formal.sv
+p6_ack_out: prep -top qra_node_unit_formal -flatten
+p7_conservation_n1: read -formal -D FORMAL_CREDIT -D FORMAL_CREDIT_N1 -sv qra_node_unit.sv qra_node_unit_formal.sv
+p7_conservation_n1: prep -top qra_node_unit_formal -flatten
+p7_conservation_n3: read -formal -D FORMAL_CREDIT -D FORMAL_CREDIT_N3 -sv qra_node_unit.sv qra_node_unit_formal.sv
+p7_conservation_n3: prep -top qra_node_unit_formal -flatten
+p7_conservation_n7: read -formal -D FORMAL_CREDIT -D FORMAL_CREDIT_N7 -sv qra_node_unit.sv qra_node_unit_formal.sv
+p7_conservation_n7: prep -top qra_node_unit_formal -flatten
+p7_conservation_n255: read -formal -D FORMAL_CREDIT -D FORMAL_CREDIT_N255 -sv qra_node_unit.sv qra_node_unit_formal.sv
+p7_conservation_n255: prep -top qra_node_unit_formal -flatten
+p8_quiescence: read -formal -D FORMAL_QUIESCENCE -sv qra_node_unit.sv qra_node_unit_formal.sv
+p8_quiescence: prep -top qra_node_unit_formal -flatten
+
+[files]
+hardware/qra_node_unit.sv
+hardware/formal/qra_node_unit_formal.sv
