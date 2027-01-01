@@ -6,7 +6,7 @@ Inventor/author: BOX
 ORCID: https://orcid.org/0009-0004-8118-3626
 
 Original publication:
-https://doi.org/10.5281/zenodo.25754206
+https://doi.org/10.5281/zenodo.25765793
 
 ## License Scope
 
@@ -21,11 +21,11 @@ and `.v`, is licensed under the
 ## Suggested Attribution
 
 BOX (ORCID: https://orcid.org/0009-0004-8118-3626),
-Artificial Cognitive Computer (ACC), Version 3.1.
+Artificial Cognitive Computer (ACC), Version 3.3.0.
 Documentation: CC BY 4.0. Code and hardware source: Apache License 2.0.
 
 Original publication:
-https://doi.org/10.5281/zenodo.25754206
+https://doi.org/10.5281/zenodo.25765793
 
 ## Apache License, Version 2.0
 

@@ -3,6 +3,7 @@ message: "If you use this architecture specification, formal model, simulation s
 title: "Artificial Cognitive Computer (ACC): An Event-Driven, Context-Aware Cognitive Computing Architecture"
 version: 3.3.0
 date-released: 2026-12-30
+doi: 10.5281/zenodo.25765793
 authors:
   - alias: "BOX"
     orcid: "https://orcid.org/0009-0004-8118-3626"
@@ -16,4 +17,4 @@ keywords:
   - quiescent-reactive-systems
   - neuromorphic-computing
   - systemverilog-rtl
-abstract: "Version 3.3.0 of the Artificial Cognitive Computer (ACC) presents an FD001-shaped turbofan telemetry benchmark against LIF-SNN, asynchronous actor-based distributed quiescence, and Yosys synthesis of the GALS SystemVerilog RTL, including a 4-node array with 1,757 LUTs, 1,578 flip-flops, and a 27-level timing proxy, alongside formal operational semantics and reproducible simulations."
+abstract: "Artificial Cognitive Computer (ACC) is an event-driven, context-aware cognitive computing architecture, with formal operational semantics, reproducible software studies, and synthesizable SystemVerilog RTL. Its default C-MAPSS benchmark uses synthetic FD001-shaped data; benchmark outputs are not claims about measured commercial silicon."

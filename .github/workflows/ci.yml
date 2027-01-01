@@ -17,7 +17,7 @@ jobs:
         run: python -m pytest tests/
       - name: Run Industrial Telemetry Benchmark
         run: python -m benchmarks.real_world_telemetry_benchmark
-      - name: Run NASA C-MAPSS FD001 Benchmark
+      - name: Run NASA C-MAPSS synthetic FD001-shaped default benchmark
         run: python -m benchmarks.nasa_cmapss_benchmark
       - name: Run Distributed Quiescence Simulation
         run: python -m experiments.distributed_quiescence_sim
