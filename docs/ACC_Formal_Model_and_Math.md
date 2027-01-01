@@ -38,6 +38,12 @@ In cyclic graphs, propagation along edge $(i \to j)$ decays multiplicatively:
 $$\Phi^{(d+1)}_j = \Phi^{(d)}_i \cdot \gamma \cdot w_{ij}, \quad \gamma \in (0, 1)$$
 Combined with per-event epoch tokens $\tau_k$ (Visited Set / Bloom Filter at hardware level), any cycle $(i \to \dots \to i)$ is strictly suppressed because $\Phi^{(d+L)}_i < \Phi^{(d)}_i$ and duplicate epoch tokens $\tau_k$ are dropped in $O(1)$ time.
 
+This suppression is probabilistic at Bloom-filter scope: a Bloom false positive
+can reject a distinct event. For safety-critical events, the Python
+`ExactTokenLedger` provides exact `(epoch, token)` deduplication. Bloom
+filtering may reduce lookup cost, but it is not used alone as an absolute
+exact-once guarantee.
+
 ### C. Distributed Quiescence Detection (Credit-Recovery Protocol)
 An empty local event queue does **not** imply global quiescence in distributed execution. A distributed implementation would need a termination-detection protocol. The current benchmark instead maintains event credits in one central process and checks that returned credit sums to the initial credit; this is a centralized accounting check, not an implementation of Dijkstra-Scholten:
 * An initiating root event injects total credit $C_{total} = 1.0$.

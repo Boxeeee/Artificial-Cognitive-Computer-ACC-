@@ -18,8 +18,72 @@ from benchmarks.nasa_cmapss_benchmark import (
     _confidence_filtered_rows,
     _persistence_filter,
 )
+from src.context_management import ContextSnapshot, ContextStore
+from src.distributed_control import (
+    ExactTokenLedger,
+    DistributedTerminationTracker,
+    bloom_false_positive_probability,
+)
+from benchmarks.scalability_ablation import run_study
 
 class TestACCInvariants(unittest.TestCase):
+
+    def test_17_context_suspend_restore_replays_pending_events_losslessly(self):
+        store = ContextStore()
+        saved = store.suspend(ContextSnapshot(
+            node_id=7,
+            epoch=3,
+            active_state={"temperature": 75.0},
+            short_term={"candidate": "derate"},
+            long_term={"motor_id": "M7"},
+            pending_events=[{"event_id": "e1", "value": 80.0}],
+        ))
+        self.assertEqual(saved.version, 1)
+        restored, replay = store.resume(7)
+        self.assertEqual(restored.active_state["temperature"], 75.0)
+        self.assertEqual(replay[0]["event_id"], "e1")
+        self.assertEqual(restored.pending_events, [])
+
+    def test_18_context_switch_does_not_cross_node_state(self):
+        store = ContextStore()
+        store.save(ContextSnapshot(node_id="A", epoch=1, short_term={"x": 1}))
+        store.save(ContextSnapshot(node_id="B", epoch=1, short_term={"x": 2}))
+        snapshot_a = store.restore("A")
+        snapshot_b = store.restore("B")
+        self.assertEqual(snapshot_a.short_term["x"], 1)
+        self.assertEqual(snapshot_b.short_term["x"], 2)
+
+    def test_19_exact_ledger_guarantees_critical_duplicate_rejection(self):
+        ledger = ExactTokenLedger()
+        self.assertTrue(ledger.accept(4, "critical-1"))
+        self.assertFalse(ledger.accept(4, "critical-1"))
+        ledger.clear_epoch(4)
+        self.assertTrue(ledger.accept(4, "critical-1"))
+
+    def test_20_bloom_false_positive_formula_is_bounded_and_measured(self):
+        probability = bloom_false_positive_probability(m=4096, k=2, n=100)
+        self.assertGreater(probability, 0.0)
+        self.assertLess(probability, 0.05)
+        probability_full = bloom_false_positive_probability(m=128, k=2, n=100)
+        self.assertGreater(probability_full, probability)
+
+    def test_21_distributed_termination_rejects_queue_and_inflight_race(self):
+        tracker = DistributedTerminationTracker([0, 1, 2])
+        tracker.begin_event(0)
+        tracker.send_message(0, 1)
+        tracker.dequeue_message(1)
+        self.assertFalse(tracker.globally_quiescent())
+        tracker.acknowledge_message(0, 1)
+        tracker.finish_event(0)
+        self.assertTrue(tracker.globally_quiescent())
+
+    def test_22_scalability_study_covers_requested_node_sizes_and_modes(self):
+        report = run_study()
+        self.assertEqual(report["node_counts"], [4, 8, 16, 32, 64, 128])
+        self.assertEqual(len(report["results"]), 24)
+        full = next(row for row in report["results"] if row["node_count"] == 128 and row["mode"] == "full_acc")
+        no_memory = next(row for row in report["results"] if row["node_count"] == 128 and row["mode"] == "no_memory_optimization")
+        self.assertGreater(no_memory["memory_reads"], full["memory_reads"])
 
     def test_01_dcr_lossless_history(self):
         m = DCRMotorEntity("M1", ["S1", "S2"])

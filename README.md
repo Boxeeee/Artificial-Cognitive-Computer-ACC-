@@ -144,6 +144,18 @@ python -m benchmarks.nasa_cmapss_benchmark --data-dir /path/to/CMAPSSData
 python -m benchmarks.nasa_cmapss_benchmark --download
 ```
 
+Development reports and bounded synthetic scalability studies:
+
+```sh
+python -m benchmarks.scalability_ablation
+python -m experiments.distributed_quiescence_sim
+```
+
+See [`docs/GAP_ANALYSIS_V3_4.md`](./docs/GAP_ANALYSIS_V3_4.md),
+[`docs/FORMAL_VERIFICATION_PLAN.md`](./docs/FORMAL_VERIFICATION_PLAN.md), and
+[`CHANGELOG.md`](./CHANGELOG.md) for the next-phase status and remaining
+hardware/data limitations.
+
 Other reproducible entry points:
 
 ```sh
