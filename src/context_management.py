@@ -25,22 +25,40 @@ class ContextStore:
 
     def __init__(self) -> None:
         self._lock = RLock()
-        self._snapshots: dict[str | int, ContextSnapshot] = {}
-        self._versions: dict[str | int, int] = {}
+        self._history: dict[str | int, list[ContextSnapshot]] = {}
+        self._closed: set[str | int] = set()
+        self._seen: dict[str | int, set] = {}
+
+    def _current(self, node_id):
+        if node_id in self._closed or node_id not in self._history:
+            return None
+        return self._history[node_id][-1]
+
+    def _append(self, snapshot: ContextSnapshot) -> ContextSnapshot:
+        versions = self._history.setdefault(snapshot.node_id, [])
+        saved = deepcopy(snapshot)
+        saved.version = len(versions) + 1
+        versions.append(saved)
+        return deepcopy(saved)
 
     def save(self, snapshot: ContextSnapshot) -> ContextSnapshot:
+        """snapshot.version must be the version it was based on (0 for a new context)."""
         with self._lock:
-            next_version = self._versions.get(snapshot.node_id, 0) + 1
-            saved = deepcopy(snapshot)
-            saved.version = next_version
-            self._snapshots[snapshot.node_id] = saved
-            self._versions[snapshot.node_id] = next_version
-            return deepcopy(saved)
+            if snapshot.node_id in self._closed:
+                raise ValueError("context is closed; its ID is not reused")
+            base = len(self._history.get(snapshot.node_id, ()))
+            if snapshot.version != base:
+                raise ValueError(f"stale update: based on {snapshot.version}, current is {base}")
+            seen = self._seen.setdefault(snapshot.node_id, set())
+            seen.update(e["event_id"] for e in snapshot.pending_events if "event_id" in e)
+            return self._append(snapshot)
 
-    def restore(self, node_id: str | int) -> ContextSnapshot | None:
+    def restore(self, node_id: str | int, version: int | None = None) -> ContextSnapshot | None:
         with self._lock:
-            snapshot = self._snapshots.get(node_id)
-            return deepcopy(snapshot) if snapshot is not None else None
+            if version is None:
+                return deepcopy(self._current(node_id))
+            versions = self._history.get(node_id, [])
+            return deepcopy(versions[version - 1]) if 0 < version <= len(versions) else None
 
     def suspend(self, snapshot: ContextSnapshot) -> ContextSnapshot:
         snapshot.pending_events = list(snapshot.pending_events)
@@ -48,31 +66,30 @@ class ContextStore:
 
     def resume(self, node_id: str | int) -> tuple[ContextSnapshot | None, list[dict[str, Any]]]:
         with self._lock:
-            snapshot = self._snapshots.get(node_id)
-            if snapshot is None:
+            current = self._current(node_id)
+            if current is None:
                 return None, []
-            replay = deepcopy(snapshot.pending_events)
-            resumed = deepcopy(snapshot)
+            replay = deepcopy(current.pending_events)
+            resumed = deepcopy(current)
             resumed.pending_events = []
-            next_version = self._versions.get(node_id, 0) + 1
-            resumed.version = next_version
-            self._snapshots[node_id] = resumed
-            self._versions[node_id] = next_version
-            return deepcopy(resumed), replay
+            return self._append(resumed), replay
 
     def enqueue_pending(self, node_id: str | int, events: Iterable[dict[str, Any]]) -> ContextSnapshot:
+        """Append events in order; an event_id already queued or replayed is ignored."""
         with self._lock:
-            snapshot = deepcopy(
-                self._snapshots.get(node_id) or ContextSnapshot(node_id=node_id, epoch=0)
-            )
-            snapshot.pending_events.extend(deepcopy(list(events)))
-            next_version = self._versions.get(node_id, 0) + 1
-            snapshot.version = next_version
-            self._snapshots[node_id] = deepcopy(snapshot)
-            self._versions[node_id] = next_version
-            return deepcopy(snapshot)
+            if node_id in self._closed:
+                raise ValueError("context is closed; its ID is not reused")
+            snapshot = deepcopy(self._current(node_id) or ContextSnapshot(node_id=node_id, epoch=0))
+            seen = self._seen.setdefault(node_id, set())
+            for event in deepcopy(list(events)):
+                if "event_id" in event:
+                    if event["event_id"] in seen:
+                        continue
+                    seen.add(event["event_id"])
+                snapshot.pending_events.append(event)
+            return self._append(snapshot)
 
     def discard(self, node_id: str | int) -> None:
+        """Close the context. History stays readable by version."""
         with self._lock:
-            self._snapshots.pop(node_id, None)
-            self._versions.pop(node_id, None)
+            self._closed.add(node_id)
